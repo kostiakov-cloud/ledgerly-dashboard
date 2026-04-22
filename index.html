@@ -1,0 +1,3270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ledgerly — CFO Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.378.0/dist/umd/lucide.min.js"></script>
+<script>
+tailwind.config = {
+  theme: { extend: {
+    fontFamily: { sans: ['IBM Plex Sans','sans-serif'] },
+    colors: {
+      // ── Carbon Design System tokens (White theme) ──────────────
+      carbon:        '#0f62fe',   // --cds-interactive  (blue60)
+      'carbon-light':'#edf5ff',   // --cds-layer-accent (blue10)
+      'carbon-dark': '#0043ce',   // --cds-interactive-hover (blue70)
+      surface:       '#f4f4f4',   // --cds-layer-01     (gray10)
+      border:        '#e8e8e8',   // --cds-border-subtle-01 (gray20)
+      'cds-red':     '#da1e28',   // --cds-support-error (red60)
+      'cds-green':   '#198038',   // --cds-support-success (green60)
+      'cds-yellow':  '#f1c21b',   // --cds-support-warning (yellow50)
+      'cds-cyan':    '#0072c3',   // --cds-support-info (cyan60)
+    }
+  }}
+}
+</script>
+<style>
+  /* ── Carbon Design System: CSS tokens ─────────────────────────── */
+  :root {
+    --cds-interactive:        #0f62fe;
+    --cds-interactive-hover:  #0043ce;
+    --cds-layer-01:           #f4f4f4;
+    --cds-layer-02:           #ffffff;
+    --cds-layer-accent:       #edf5ff;
+    --cds-background:         #f4f4f4;
+    --cds-border-subtle-01:   #e8e8e8;
+    --cds-border-strong-01:   #8d8d8d;
+    --cds-text-primary:       #161616;
+    --cds-text-secondary:     #525252;
+    --cds-text-helper:        #6f6f6f;
+    --cds-text-inverse:       #ffffff;
+    --cds-support-error:      #da1e28;
+    --cds-support-success:    #198038;
+    --cds-support-warning:    #f1c21b;
+    --cds-support-info:       #0072c3;
+    --cds-focus:              #0f62fe;
+  }
+
+  * { font-family:'IBM Plex Sans',sans-serif; }
+  body { background:#f4f4f4; }
+  ::-webkit-scrollbar { width:4px; height:4px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:#c6c6c6; border-radius:99px; }
+
+  /* ── Atom: Button base ─────────────────────────────────────── */
+  .btn { display:inline-flex; align-items:center; justify-content:center; cursor:pointer;
+         font-family:'IBM Plex Sans',sans-serif; transition:all 0.15s ease; border:none; outline:none; }
+  .btn:disabled { opacity:0.5; pointer-events:none; }
+
+  /* ── Atom: Badge ───────────────────────────────────────────── */
+  .badge { display:inline-flex; align-items:center; padding:2px 8px;
+           border-radius:99px; font-size:11px; font-weight:500; }
+
+  /* ── Organism: Sidebar item ────────────────────────────────── */
+  .sidebar-item { transition:background 0.15s,color 0.15s; }
+  .nav-icon svg { stroke-width:1.75; }
+
+  /* ── Organism: Card hover ──────────────────────────────────── */
+  .card-hover { transition:box-shadow 0.2s,transform 0.2s; }
+  .card-hover:hover { box-shadow:0 8px 30px rgba(15,98,254,0.1); transform:translateY(-1px); }
+
+  /* ── Animations ────────────────────────────────────────────── */
+  .fade-up { transition:opacity 0.4s ease, transform 0.4s ease; }
+  @keyframes scaleIn  { from{opacity:0;transform:scale(0.93) translateY(-6px)} to{opacity:1;transform:scale(1) translateY(0)} }
+  @keyframes slideUp  { from{opacity:0;transform:translateY(24px) scale(0.98)} to{opacity:1;transform:translateY(0) scale(1)} }
+  @keyframes fadeIn   { from{opacity:0} to{opacity:1} }
+  @keyframes slideDown{ from{opacity:0;transform:translateY(-10px) scale(0.97)} to{opacity:1;transform:translateY(0) scale(1)} }
+  @keyframes bellPulse{ 0%,100%{transform:scale(1)} 50%{transform:scale(1.4);opacity:0} }
+  .dropdown-enter { animation:scaleIn  0.18s cubic-bezier(.16,1,.3,1) forwards; transform-origin:top right; }
+  .modal-enter    { animation:slideUp  0.22s cubic-bezier(.16,1,.3,1) forwards; }
+  .overlay-enter  { animation:fadeIn   0.18s ease forwards; }
+  .notif-panel    { animation:slideDown 0.2s cubic-bezier(.16,1,.3,1) forwards; transform-origin:top right; }
+  .tab-anim       { animation:fadeIn   0.15s ease forwards; }
+  .notif-dot      { animation:bellPulse 2s ease-in-out infinite; }
+  .progress-bar   { transition:width 1s cubic-bezier(.16,1,.3,1); }
+
+  /* ── Cash Flow: runway ring & group accordion ───────────────── */
+  .runway-ring-progress { transition:stroke-dashoffset 1.3s cubic-bezier(.16,1,.3,1); }
+  .cf-group-body { overflow:hidden; transition:max-height 0.28s cubic-bezier(.16,1,.3,1); }
+
+  /* ── Investments: live data dot ─────────────────────────────── */
+  @keyframes livePulse { 0%,100%{transform:scale(1);opacity:0.6} 50%{transform:scale(2.2);opacity:0} }
+  .live-dot { width:7px;height:7px;border-radius:50%;display:inline-block;position:relative;flex-shrink:0; }
+  .live-dot::after { content:'';position:absolute;inset:0;border-radius:50%;background:inherit;animation:livePulse 1.9s ease-in-out infinite; }
+  .inv-sparkline { border-radius:8px;overflow:hidden; }
+  /* ── Atom: Menu item (dropdown rows) ───────────────────────── */
+  .menu-item { display:flex;align-items:center;gap:10px;padding:7px 12px;border-radius:8px;
+               cursor:pointer;font-size:13px;color:#525252;transition:background 0.12s;
+               width:100%;text-align:left; }
+  .menu-item:hover { background:#f4f4f4; color:#161616; }
+  .menu-item.danger { color:#da1e28; }
+  .menu-item.danger:hover { background:#fff1f1; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+// ════════════════════════════════════════════════════════════════
+//  DATA & HELPERS
+// ════════════════════════════════════════════════════════════════
+const ACTUALS = {
+  kpis:[
+    {label:'Net Worth',       value:2847320,change:3.2, dir:'up',  sub:'vs. last week',   icon:'DollarSign',  iconBg:'#edf5ff',iconColor:'#0f62fe'},
+    {label:'Monthly Burn',    value:124850, change:-2.1,dir:'down',sub:'MoM improvement', icon:'Flame',       iconBg:'#FFF1F2',iconColor:'#da1e28'},
+    {label:'Avail. Liquidity',value:489200, change:8.4, dir:'up',  sub:'across accounts', icon:'Wallet',      iconBg:'#ECFEFF',iconColor:'#0072c3'},
+    {label:'Proj. EOM Bal.',  value:712450, change:1.8, dir:'up',  sub:'by Apr 30',       icon:'CalendarCheck',iconBg:'#ECFDF5',iconColor:'#198038'},
+  ],
+  cashflow:{
+    labels:['Apr 1','','','Apr 4','','','Apr 7','','','Apr 10','','','Apr 13','','','Apr 16','','','Apr 19','','','Apr 22','','','Apr 25','','','Apr 28','','Apr 30'],
+    inflow: [52,48,61,57,64,71,68,74,80,76,82,79,85,90,86,88,93,97,95,101,98,103,110,107,112,109,115,119,116,121].map(v=>v*1000),
+    outflow:[38,41,44,39,47,52,49,55,58,54,61,57,63,68,65,70,67,72,74,71,77,75,80,77,84,81,87,90,88,92].map(v=>v*1000),
+  },
+  transactions:[
+    {id:1,merchant:'AWS',           category:'Infrastructure',catColor:'blue',  date:'Apr 20, 2026',amount:-18420, logo:'A'},
+    {id:2,merchant:'Salesforce',    category:'SaaS',          catColor:'teal',  date:'Apr 19, 2026',amount:-8940,  logo:'S'},
+    {id:3,merchant:'Payroll Run',   category:'Payroll',       catColor:'violet',date:'Apr 18, 2026',amount:-89200, logo:'P'},
+    {id:4,merchant:'Stripe Inc.',   category:'Revenue',       catColor:'green', date:'Apr 18, 2026',amount:142800, logo:'St'},
+    {id:5,merchant:'Google Ads',    category:'Marketing',     catColor:'orange',date:'Apr 17, 2026',amount:-22100, logo:'G'},
+    {id:6,merchant:'Investor Trans',category:'Funding',       catColor:'green', date:'Apr 16, 2026',amount:500000, logo:'I'},
+    {id:7,merchant:'Notion',        category:'SaaS',          catColor:'teal',  date:'Apr 16, 2026',amount:-960,   logo:'N'},
+    {id:8,merchant:'Office Lease',  category:'Facilities',    catColor:'slate', date:'Apr 15, 2026',amount:-28000, logo:'O'},
+  ],
+  allocation:[
+    {label:'Public Equities',value:42,amount:1195864,color:'#0f62fe'},
+    {label:'Fixed Income',   value:23,amount:654883, color:'#0072c3'},
+    {label:'Cash & Equiv.',  value:17,amount:484044, color:'#198038'},
+    {label:'Real Estate',    value:11,amount:313205, color:'#f1c21b'},
+    {label:'Alternatives',   value:7, amount:199312, color:'#da1e28'},
+  ],
+  budget:[
+    {label:'Infrastructure',spent:18420,budget:22000},
+    {label:'Marketing',     spent:22100,budget:25000},
+    {label:'Payroll',       spent:89200,budget:90000},
+    {label:'SaaS Tools',    spent:9900, budget:12000},
+    {label:'Facilities',    spent:28000,budget:28000},
+  ],
+};
+
+const BUDGETED = {
+  kpis: ACTUALS.kpis.map((k,i)=>({...k,value:[2920000,118000,520000,760000][i],change:[5.1,-5.8,14.2,6.7][i],sub:'budgeted target'})),
+  cashflow:{labels:ACTUALS.cashflow.labels,inflow:ACTUALS.cashflow.inflow.map(v=>Math.round(v*1.08)),outflow:ACTUALS.cashflow.outflow.map(v=>Math.round(v*0.94))},
+  transactions:ACTUALS.transactions,
+  allocation:ACTUALS.allocation,
+  budget:[{label:'Infrastructure',spent:16000,budget:22000},{label:'Marketing',spent:19000,budget:25000},{label:'Payroll',spent:88000,budget:90000},{label:'SaaS Tools',spent:8500,budget:12000},{label:'Facilities',spent:28000,budget:28000}],
+};
+
+// ── Period-aware mock data provider ─────────────────────────────
+// Each period × mode combination has its own KPI values and cashflow series.
+// KPI `id` field drives the burn-rate logic instead of label matching.
+const _kpiBase=(id,label,value,change,dir,sub,icon,iconBg,iconColor)=>({id,label,value,change,dir,sub,icon,iconBg,iconColor});
+const PERIOD_DATA={
+  'Last 7 days':{
+    actuals:{
+      kpis:[
+        _kpiBase('networth',  'Net Worth',    2831420, 1.2, 'up',  'vs. prior week',   'DollarSign',   '#edf5ff','#0f62fe'),
+        _kpiBase('burn',      'Weekly Burn',   31200, -1.8, 'down','vs. prior week',   'Flame',        '#FFF1F2','#da1e28'),
+        _kpiBase('liquidity', 'Avail. Liquidity',489200,3.1,'up',  'across accounts',  'Wallet',       '#ECFEFF','#0072c3'),
+        _kpiBase('eom',       'Proj. EOM Bal.',712450, 0.5, 'up',  'by Apr 30',        'CalendarCheck','#ECFDF5','#198038'),
+      ],
+      cashflow:{
+        labels:['Apr 14','Apr 15','Apr 16','Apr 17','Apr 18','Apr 19','Apr 20'],
+        inflow: [18000,12000,508000,25000,165000,42000,38000],
+        outflow:[15000,28000,12000,22000,90000,9000,8000],
+      },
+      transactions:ACTUALS.transactions.slice(0,5),
+      allocation:ACTUALS.allocation,budget:ACTUALS.budget,
+    },
+    budgeted:{
+      kpis:[
+        _kpiBase('networth',  'Net Worth',    2860000, 2.1, 'up',  'budgeted target',  'DollarSign',   '#edf5ff','#0f62fe'),
+        _kpiBase('burn',      'Weekly Burn',   29500, -4.2, 'down','budgeted target',  'Flame',        '#FFF1F2','#da1e28'),
+        _kpiBase('liquidity', 'Avail. Liquidity',510000,6.8,'up',  'budgeted target',  'Wallet',       '#ECFEFF','#0072c3'),
+        _kpiBase('eom',       'Proj. EOM Bal.',740000, 1.9, 'up',  'budgeted target',  'CalendarCheck','#ECFDF5','#198038'),
+      ],
+      cashflow:{
+        labels:['Apr 14','Apr 15','Apr 16','Apr 17','Apr 18','Apr 19','Apr 20'],
+        inflow: [18000,12000,508000,25000,165000,42000,38000].map(v=>Math.round(v*1.08)),
+        outflow:[15000,28000,12000,22000,90000,9000,8000].map(v=>Math.round(v*0.94)),
+      },
+      transactions:ACTUALS.transactions.slice(0,5),
+      allocation:ACTUALS.allocation,budget:BUDGETED.budget,
+    },
+  },
+  'Last 30 days':{actuals:ACTUALS,budgeted:BUDGETED},
+  'Last 90 days':{
+    actuals:{
+      kpis:[
+        _kpiBase('networth',  'Net Worth',    2847320, 8.7, 'up',  'vs. Q4 2025',      'DollarSign',   '#edf5ff','#0f62fe'),
+        _kpiBase('burn',      'Quarterly Burn',374550,-3.4, 'down','Q1 2026 total',    'Flame',        '#FFF1F2','#da1e28'),
+        _kpiBase('liquidity', 'Avail. Liquidity',489200,12.1,'up', 'vs. Q4 2025',      'Wallet',       '#ECFEFF','#0072c3'),
+        _kpiBase('eom',       'Proj. EOM Bal.',724800, 5.2, 'up',  'by Apr 30',        'CalendarCheck','#ECFDF5','#198038'),
+      ],
+      cashflow:{
+        labels:['Jan 22','Jan 29','Feb 5','Feb 12','Feb 19','Feb 26','Mar 5','Mar 12','Mar 19','Mar 26','Apr 2','Apr 9','Apr 16'],
+        inflow: [380,420,410,465,390,505,480,520,510,580,620,650,808].map(v=>v*1000),
+        outflow:[310,330,305,340,315,380,355,390,375,420,450,465,490].map(v=>v*1000),
+      },
+      transactions:ACTUALS.transactions,
+      allocation:ACTUALS.allocation,budget:ACTUALS.budget,
+    },
+    budgeted:{
+      kpis:[
+        _kpiBase('networth',  'Net Worth',    2950000,11.2, 'up',  'budgeted target',  'DollarSign',   '#edf5ff','#0f62fe'),
+        _kpiBase('burn',      'Quarterly Burn',354000,-8.1, 'down','budgeted target',  'Flame',        '#FFF1F2','#da1e28'),
+        _kpiBase('liquidity', 'Avail. Liquidity',530000,18.4,'up', 'budgeted target',  'Wallet',       '#ECFEFF','#0072c3'),
+        _kpiBase('eom',       'Proj. EOM Bal.',760000, 8.7, 'up',  'budgeted target',  'CalendarCheck','#ECFDF5','#198038'),
+      ],
+      cashflow:{
+        labels:['Jan 22','Jan 29','Feb 5','Feb 12','Feb 19','Feb 26','Mar 5','Mar 12','Mar 19','Mar 26','Apr 2','Apr 9','Apr 16'],
+        inflow: [380,420,410,465,390,505,480,520,510,580,620,650,808].map(v=>Math.round(v*1080)),
+        outflow:[310,330,305,340,315,380,355,390,375,420,450,465,490].map(v=>Math.round(v*940)),
+      },
+      transactions:ACTUALS.transactions,
+      allocation:ACTUALS.allocation,budget:BUDGETED.budget,
+    },
+  },
+  'This Year':{
+    actuals:{
+      kpis:[
+        _kpiBase('networth',  'Net Worth',    2847320,21.4, 'up',  'vs. Apr 2025',     'DollarSign',   '#edf5ff','#0f62fe'),
+        _kpiBase('burn',      'YTD Burn',      498400, 2.1, 'up',  'Jan–Apr total',    'Flame',        '#FFF1F2','#da1e28'),
+        _kpiBase('liquidity', 'Avail. Liquidity',489200,18.7,'up', 'vs. Apr 2025',     'Wallet',       '#ECFEFF','#0072c3'),
+        _kpiBase('eom',       'Proj. EOY Bal.',780200,15.3, 'up',  'by Dec 31',        'CalendarCheck','#ECFDF5','#198038'),
+      ],
+      cashflow:{
+        labels:['Jan','Feb','Mar','Apr','May ▸','Jun ▸','Jul ▸','Aug ▸','Sep ▸','Oct ▸','Nov ▸','Dec ▸'],
+        inflow: [2800,2950,3100,3280,3420,3500,3600,3700,3800,3900,4000,4200].map(v=>v*1000),
+        outflow:[2400,2500,2550,2620,2680,2720,2780,2850,2900,2950,3000,3050].map(v=>v*1000),
+      },
+      transactions:ACTUALS.transactions,
+      allocation:ACTUALS.allocation,budget:ACTUALS.budget,
+    },
+    budgeted:{
+      kpis:[
+        _kpiBase('networth',  'Net Worth',    3100000,26.8, 'up',  'budgeted target',  'DollarSign',   '#edf5ff','#0f62fe'),
+        _kpiBase('burn',      'YTD Burn',      472000,-2.4, 'down','budgeted target',  'Flame',        '#FFF1F2','#da1e28'),
+        _kpiBase('liquidity', 'Avail. Liquidity',560000,24.2,'up', 'budgeted target',  'Wallet',       '#ECFEFF','#0072c3'),
+        _kpiBase('eom',       'Proj. EOY Bal.',850000,22.1, 'up',  'budgeted target',  'CalendarCheck','#ECFDF5','#198038'),
+      ],
+      cashflow:{
+        labels:['Jan','Feb','Mar','Apr','May ▸','Jun ▸','Jul ▸','Aug ▸','Sep ▸','Oct ▸','Nov ▸','Dec ▸'],
+        inflow: [2800,2950,3100,3280,3420,3500,3600,3700,3800,3900,4000,4200].map(v=>Math.round(v*1080)),
+        outflow:[2400,2500,2550,2620,2680,2720,2780,2850,2900,2950,3000,3050].map(v=>Math.round(v*940)),
+      },
+      transactions:ACTUALS.transactions,
+      allocation:ACTUALS.allocation,budget:BUDGETED.budget,
+    },
+  },
+};
+
+const NOTIFS_INIT=[
+  {id:1,icon:'TrendingDown',iconBg:'#FFF1F2',iconColor:'#da1e28',title:'Burn Rate Alert',     desc:'Monthly burn exceeded budget by 8.4%',         time:'2m ago',  unread:true},
+  {id:2,icon:'ArrowDownCircle',iconBg:'#ECFDF5',iconColor:'#198038',title:'Large Deposit',   desc:'$500,000 investor transfer cleared',           time:'18m ago', unread:true},
+  {id:3,icon:'AlertTriangle',iconBg:'#FFFBEB',iconColor:'#f1c21b',title:'Liquidity Warning',  desc:'Liquidity approaching $200K threshold',        time:'1h ago',  unread:true},
+  {id:4,icon:'RefreshCw',iconBg:'#edf5ff',iconColor:'#0f62fe',title:'System Update',         desc:'Dashboard refreshed with latest transactions', time:'3h ago',  unread:false},
+  {id:5,icon:'FileBarChart',iconBg:'#edf5ff',iconColor:'#0f62fe',title:'Monthly Report Ready',desc:'April 2026 CFO report ready to download',     time:'Yesterday',unread:false},
+];
+
+const fmt=(n)=>Math.abs(n)>=1e6?'$'+(n/1e6).toFixed(2)+'M':Math.abs(n)>=1e3?'$'+(n/1e3).toFixed(1)+'K':'$'+n.toLocaleString();
+const fmtFull=(n)=>'$'+Math.abs(n).toLocaleString();
+const catColors={blue:'bg-blue-50 text-blue-600',teal:'bg-teal-50 text-teal-600',violet:'bg-violet-50 text-violet-600',green:'bg-emerald-50 text-emerald-600',orange:'bg-orange-50 text-orange-600',slate:'bg-slate-100 text-slate-600'};
+
+// ── Accounts mock data ───────────────────────────────────────────
+const ACCOUNTS=[
+  {id:1, bank:'Chase',           type:'Business Checking',  last4:'4821', balance:48293.40,  currency:'USD', sync:'live',   syncTime:'just now',  color:'#1A56DB', letter:'C', trend:+2.4,  institution:'JPMorgan Chase'},
+  {id:2, bank:'Mercury',         type:'Operating Account',  last4:'9034', balance:128750.22, currency:'USD', sync:'live',   syncTime:'1m ago',    color:'#0f62fe', letter:'M', trend:+8.1,  institution:'Mercury Bank'},
+  {id:3, bank:'SVB',             type:'Business Savings',   last4:'1193', balance:312450.00, currency:'USD', sync:'live',   syncTime:'4m ago',    color:'#0E9F6E', letter:'S', trend:+0.4,  institution:'Silicon Valley Bank'},
+  {id:4, bank:'Stripe Treasury', type:'Revenue Account',    last4:'7762', balance:89341.18,  currency:'USD', sync:'syncing',syncTime:'syncing…',  color:'#0f62fe', letter:'St',trend:+14.2, institution:'Stripe Financial'},
+  {id:5, bank:'Brex',            type:'Corporate Card',     last4:'5509', balance:-12450.00, currency:'USD', sync:'live',   syncTime:'12m ago',   color:'#FF6B6B', letter:'B', trend:-3.1,  institution:'Brex Inc.'},
+  {id:6, bank:'Fidelity',        type:'Brokerage',          last4:'3381', balance:1195864.00,currency:'USD', sync:'live',   syncTime:'1h ago',    color:'#1C64F2', letter:'F', trend:+1.8,  institution:'Fidelity Investments'},
+  {id:7, bank:'Wise',            type:'Multi-currency',     last4:'8847', balance:22180.50,  currency:'EUR', sync:'error',  syncTime:'Sync error',color:'#f1c21b', letter:'W', trend:0,     institution:'Wise (TransferWise)'},
+  {id:8, bank:'SVB',             type:'Money Market',       last4:'4402', balance:75000.00,  currency:'USD', sync:'live',   syncTime:'2h ago',    color:'#0E9F6E', letter:'S', trend:+0.1,  institution:'Silicon Valley Bank'},
+];
+
+const ACCOUNT_SUMMARY={
+  totalAssets: 1894879.30,
+  totalLiabilities: 12450.00,
+  netPosition: 1882429.30,
+  connectedAccounts: 8,
+  lastRefresh: '2m ago',
+};
+
+function useMounted(delay=0){const[v,s]=useState(false);useEffect(()=>{const t=setTimeout(()=>s(true),delay);return()=>clearTimeout(t);},[]);return v;}
+function useOutsideClick(ref,cb){useEffect(()=>{const h=(e)=>{if(ref.current&&!ref.current.contains(e.target))cb();};setTimeout(()=>document.addEventListener('mousedown',h),0);return()=>document.removeEventListener('mousedown',h);},[]);}
+// Animates a numeric value from its previous state to `target` on every change.
+function useCountUp(target,duration=480){
+  const[display,setDisplay]=useState(target);
+  const fromRef=useRef(target);
+  const rafRef=useRef(null);
+  useEffect(()=>{
+    const from=fromRef.current;
+    if(from===target)return;
+    if(rafRef.current)cancelAnimationFrame(rafRef.current);
+    const t0=performance.now();
+    const tick=(now)=>{
+      const p=Math.min((now-t0)/duration,1);
+      const e=1-Math.pow(1-p,3); // ease-out cubic
+      setDisplay(Math.round(from+(target-from)*e));
+      if(p<1)rafRef.current=requestAnimationFrame(tick);
+      else fromRef.current=target;
+    };
+    rafRef.current=requestAnimationFrame(tick);
+    return()=>{if(rafRef.current)cancelAnimationFrame(rafRef.current);};
+  },[target]);
+  return display;
+}
+
+// ════════════════════════════════════════════════════════════════
+//  ░░ GLOBAL STATE — DateRange context (eliminates prop drilling)
+//  Any component can call useDateRange() to read or update the
+//  shared period without wiring props through intermediate layers.
+// ════════════════════════════════════════════════════════════════
+const DateRangeCtx=React.createContext(null);
+function DateRangeProvider({children}){
+  const[dateRange,setDateRange]=useState('Last 30 days');
+  // useMemo so consumers only re-render when the value actually changes
+  const value=React.useMemo(()=>({dateRange,setDateRange}),[dateRange]);
+  return <DateRangeCtx.Provider value={value}>{children}</DateRangeCtx.Provider>;
+}
+function useDateRange(){
+  const ctx=React.useContext(DateRangeCtx);
+  if(!ctx)throw new Error('useDateRange must be used inside DateRangeProvider');
+  return ctx;
+}
+
+// Per-period metadata for the Accounts page:
+// trendScale multiplies each account's stored weekly trend to match the selected window.
+const ACCOUNT_PERIOD_META={
+  'Last 7 days': {label:'Last 7 days', trendSuffix:'WoW',trendScale:1,   totalAssets:1871200, netPosition:1858750,netChange:+0.8},
+  'Last 30 days':{label:'Last 30 days',trendSuffix:'MoM',trendScale:2.5, totalAssets:1894879, netPosition:1882429,netChange:+2.4},
+  'Last 90 days':{label:'Last 90 days',trendSuffix:'QoQ',trendScale:5.8, totalAssets:1966340, netPosition:1953890,netChange:+8.1},
+  'This Year':   {label:'This Year',   trendSuffix:'YTD',trendScale:9.2, totalAssets:2064120, netPosition:2051670,netChange:+18.7},
+};
+
+// ════════════════════════════════════════════════════════════════
+//  ░░ ATOMS — lowest-level, no dependencies on other components
+// ════════════════════════════════════════════════════════════════
+
+// ── Atom: Icon ───────────────────────────────────────────────────
+// Single source of truth for all icons. Swap library here to update every icon.
+function Icon({name,size=16,className=''}){
+  const ref=useRef(null);
+  useEffect(()=>{
+    if(!ref.current||!window.lucide)return;
+    try{const d=window.lucide[name];if(!d)return;
+      const s=window.lucide.createElement(d);
+      s.setAttribute('width',size);s.setAttribute('height',size);
+      s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','1.75');
+      s.setAttribute('fill','none');s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');
+      ref.current.innerHTML='';ref.current.appendChild(s);
+    }catch(e){}
+  },[name,size]);
+  return <span ref={ref} className={`inline-flex items-center justify-center nav-icon ${className}`}/>;
+}
+
+// ── Atom: Button ─────────────────────────────────────────────────
+// THE single button atom. Change styles here → updates EVERY button in the dashboard.
+// variant: 'primary' | 'secondary' | 'ghost' | 'danger' | 'icon' | 'tab' | 'chip' | 'amber' | 'link'
+// size:    'xs' | 'sm' | 'md'
+const BTN_VARIANTS={
+  primary:  'bg-carbon text-white hover:bg-carbon-dark rounded-lg font-semibold',
+  secondary:'bg-white text-slate-700 border border-border hover:bg-slate-50 rounded-lg font-medium shadow-sm',
+  ghost:    'text-carbon hover:text-carbon-dark bg-transparent font-medium',
+  danger:   'text-[#da1e28] border border-[#da1e28]/30 hover:bg-[#da1e28]/5 rounded-lg font-semibold',
+  'danger-ghost':'text-[#da1e28] hover:bg-[#da1e28]/5 rounded-lg',
+  icon:     'rounded-lg hover:bg-slate-50 text-slate-500 hover:text-slate-700',
+  tab:      'border-b-2 rounded-none font-medium -mb-px',
+  chip:     'rounded-md border font-medium',
+  amber:    'bg-amber-500 text-white hover:bg-amber-600 rounded-md font-semibold',
+  link:     'text-carbon hover:text-carbon-dark font-medium bg-transparent',
+};
+const BTN_SIZES={xs:'px-2.5 py-1 text-xs',sm:'px-3 py-1.5 text-xs',md:'px-4 py-2 text-sm','icon-sm':'w-8 h-8','icon-xs':'w-7 h-7'};
+
+function Button({variant='primary',size='sm',onClick,children,className='',style,active,disabled,title}){
+  const v=BTN_VARIANTS[variant]||BTN_VARIANTS.primary;
+  const s=BTN_SIZES[size]||BTN_SIZES.sm;
+  // Tab variant: active = carbon underline + carbon text, inactive = transparent + slate
+  const tabCls=variant==='tab'?(active?'border-carbon text-carbon':'border-transparent text-slate-500 hover:text-slate-700'):'';
+  // Chip variant: active = carbon bg + white, inactive = slate bg + slate text
+  const chipCls=variant==='chip'?(active?'bg-carbon text-white border-carbon':'bg-slate-50 text-slate-500 hover:bg-slate-100 border-border'):'';
+  return(
+    <button onClick={onClick} disabled={disabled} title={title} style={style}
+      className={`btn ${v} ${s} ${tabCls} ${chipCls} ${className}`}>
+      {children}
+    </button>
+  );
+}
+
+// ── Atom: Badge ──────────────────────────────────────────────────
+// Inline status pill. Change padding/radius here → updates every badge.
+function Badge({color='slate',children,style}){
+  const colors={
+    green: 'bg-[#defbe6] text-[#198038]',    // cds-support-success
+    red:   'bg-[#fff1f1] text-[#da1e28]',    // cds-support-error
+    amber: 'bg-[#fdf6dd] text-[#8e5200]',    // cds-support-warning (on light)
+    carbon:'bg-carbon-light text-carbon',     // cds-interactive
+    slate: 'bg-slate-100 text-slate-500',
+    white: 'bg-carbon text-white',
+  };
+  return <span className={`badge ${colors[color]||colors.slate}`} style={style}>{children}</span>;
+}
+
+// ── Atom: Typography ─────────────────────────────────────────────
+// All text styles in one place. Adjust font sizes/weights here globally.
+function Text({variant='body',children,className=''}){
+  const variants={
+    label:  'text-xs font-medium text-slate-500 uppercase tracking-wide',
+    metric: 'text-2xl font-semibold text-slate-800 tabular-nums',
+    body:   'text-sm text-slate-700',
+    caption:'text-xs text-slate-400',
+    heading:'text-sm font-semibold text-slate-800',
+    'sub-heading':'text-xs text-slate-400 mt-0.5',
+    link:   'text-xs text-carbon font-medium hover:text-carbon-dark transition-colors cursor-pointer',
+  };
+  return <span className={`${variants[variant]||variants.body} ${className}`}>{children}</span>;
+}
+
+// ── Atom: Avatar ─────────────────────────────────────────────────
+// Profile image with fallback initials. Change shape/size here globally.
+function Avatar({src,initials='JC',size='md'}){
+  const sizes={sm:'w-7 h-7 text-xs',md:'w-8 h-8 text-xs',lg:'w-10 h-10 text-sm'};
+  return src
+    ? <img src={src} className={`${sizes[size]} rounded-full object-cover shrink-0`} alt="avatar"/>
+    : <div className={`${sizes[size]} rounded-full bg-gradient-to-br from-carbon to-violet-400 flex items-center justify-center text-white font-semibold shrink-0`}>{initials}</div>;
+}
+
+// ── Atom: Toggle (switch) ────────────────────────────────────────
+function Toggle({on,onChange}){
+  return(
+    <button onClick={()=>onChange(!on)}
+      className={`relative w-9 h-5 rounded-full transition-colors duration-200 btn ${on?'bg-carbon':'bg-slate-200'}`}>
+      <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all duration-200 ${on?'left-4':'left-0.5'}`}/>
+    </button>
+  );
+}
+
+// ── Atom: ProgressBar ───────────────────────────────────────────
+function ProgressBar({value,max,color='#0f62fe'}){
+  const pct=Math.min((value/max)*100,100);
+  return(
+    <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+      <div className="progress-bar h-full rounded-full" style={{width:`${pct}%`,background:color}}/>
+    </div>
+  );
+}
+
+// ── Atom: IconBox ───────────────────────────────────────────────
+// Colored rounded container for an icon. Used in KPI cards, menu items, etc.
+function IconBox({icon,bg,color,size='md'}){
+  const s=size==='sm'?'w-8 h-8':'w-9 h-9';
+  const r=size==='sm'?'rounded-lg':'rounded-lg';
+  return(
+    <div className={`${s} ${r} flex items-center justify-center shrink-0`} style={{background:bg,color}}>
+      <Icon name={icon} size={size==='sm'?14:17}/>
+    </div>
+  );
+}
+
+// ════════════════════════════════════════════════════════════════
+//  ░░ MOLECULES — combinations of atoms; no organism-level logic
+// ════════════════════════════════════════════════════════════════
+
+// ── Molecule: SearchBar ──────────────────────────────────────────
+function SearchBar(){
+  const[focused,setFocused]=useState(false);
+  return(
+    <div className={`relative flex items-center transition-all duration-200 ${focused?'w-72':'w-56'}`}>
+      <Icon name="Search" size={14} className="absolute left-3 text-slate-400 pointer-events-none"/>
+      <input onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}
+        placeholder="Search transactions, accounts…"
+        className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-border rounded-lg outline-none focus:border-carbon focus:ring-2 focus:ring-carbon/10 placeholder-slate-400 text-slate-700 transition-all"/>
+    </div>
+  );
+}
+
+// ── Molecule: MetricCard ─────────────────────────────────────────
+// Combines IconBox + Text + Badge atoms into a KPI card.
+function MetricCard({kpi,i,mode}){
+  const vis=useMounted(50+i*70);
+  const animatedValue=useCountUp(kpi.value);
+  const isBurn=kpi.id==='burn';
+  const isUp=kpi.dir==='up';
+  const good=isBurn?!isUp:isUp;
+  return(
+    <div className="fade-up bg-white border border-border rounded-xl p-5 card-hover cursor-default"
+      style={{opacity:vis?1:0,transform:vis?'none':'translateY(14px)'}}>
+      <div className="flex items-start justify-between mb-3">
+        <IconBox icon={kpi.icon} bg={kpi.iconBg} color={kpi.iconColor}/>
+        <Badge color={good?'green':'red'} key={`${kpi.change}-${kpi.dir}`}>{isUp?'↑':'↓'} {Math.abs(kpi.change)}%</Badge>
+      </div>
+      <Text variant="label" className="block mb-2">{kpi.label}</Text>
+      <Text variant="metric" className="block mb-1">${animatedValue.toLocaleString()}</Text>
+      <Text variant="caption">{kpi.sub}</Text>
+      {mode==='Budgeted'&&<div className="mt-3 pt-3 border-t border-border flex items-center gap-1.5">
+        <div className="w-1.5 h-1.5 rounded-full bg-amber-400"/>
+        <Text variant="caption" className="text-amber-600 font-medium">Budgeted view</Text>
+      </div>}
+    </div>
+  );
+}
+
+// ── Molecule: NavItem ────────────────────────────────────────────
+function NavItem({item,active,collapsed,onClick}){
+  return(
+    <button onClick={onClick}
+      className={`sidebar-item flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm w-full text-left
+        ${active?'bg-carbon-light text-carbon font-medium':'text-slate-500 hover:bg-slate-50 hover:text-slate-700'}
+        ${collapsed?'justify-center':''}`}>
+      <Icon name={item.icon} size={16}/>
+      {!collapsed&&<span>{item.label}</span>}
+    </button>
+  );
+}
+
+// ── Molecule: NotifItem ──────────────────────────────────────────
+function NotifItem({notif,onRead}){
+  const[hover,setHover]=useState(false);
+  return(
+    <button onClick={()=>onRead(notif.id)}
+      className="w-full flex items-start gap-3 px-4 py-3 text-left transition-colors border-b border-border/50 last:border-0"
+      style={{background:hover?'#f4f4f4':notif.unread?'rgba(99,91,255,0.03)':'transparent'}}
+      onMouseEnter={()=>setHover(true)} onMouseLeave={()=>setHover(false)}>
+      <IconBox icon={notif.icon} bg={notif.iconBg} color={notif.iconColor} size="sm"/>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-start justify-between gap-2">
+          <Text variant="body" className="text-xs font-semibold leading-tight">{notif.title}</Text>
+          <Text variant="caption" className="shrink-0">{notif.time}</Text>
+        </div>
+        <Text variant="caption" className="block mt-0.5 leading-relaxed">{notif.desc}</Text>
+      </div>
+      {notif.unread&&<div className="w-1.5 h-1.5 rounded-full bg-carbon shrink-0 mt-2"/>}
+    </button>
+  );
+}
+
+// ── Molecule: AllocationRow ──────────────────────────────────────
+function AllocationRow({item}){
+  return(
+    <div className="flex items-center justify-between text-xs">
+      <div className="flex items-center gap-2">
+        <div className="w-2.5 h-2.5 rounded-sm" style={{background:item.color}}/>
+        <Text variant="caption" className="text-slate-600">{item.label}</Text>
+      </div>
+      <div className="flex items-center gap-3">
+        <Text variant="caption">{fmt(item.amount)}</Text>
+        <Text variant="body" className="font-semibold w-8 text-right">{item.value}%</Text>
+      </div>
+    </div>
+  );
+}
+
+// ── Molecule: BudgetRow ──────────────────────────────────────────
+function BudgetRow({item}){
+  const over=item.spent>item.budget;
+  const atLimit=item.spent===item.budget;
+  const color=over?'#da1e28':atLimit?'#f1c21b':'#0f62fe';
+  return(
+    <div>
+      <div className="flex items-center justify-between mb-1.5">
+        <Text variant="body" className="text-xs font-medium">{item.label}</Text>
+        <div className="flex items-center gap-2">
+          <Text variant="caption">{fmt(item.spent)}</Text>
+          <Text variant="caption" className="text-slate-300">/</Text>
+          <Text variant="caption" className="text-slate-500">{fmt(item.budget)}</Text>
+          {over&&<Badge color="red" style={{fontSize:'10px'}}>Over</Badge>}
+          {atLimit&&<Badge color="amber" style={{fontSize:'10px'}}>At limit</Badge>}
+        </div>
+      </div>
+      <ProgressBar value={item.spent} max={item.budget} color={color}/>
+    </div>
+  );
+}
+
+// ── Molecule: MenuRow ────────────────────────────────────────────
+// Reusable settings/dropdown row: icon + label + sub + action
+function MenuRow({icon,label,sub,action,onAction,iconBg='#e8e8e8',iconColor='#64748B'}){
+  return(
+    <div className="flex items-center justify-between p-3 border border-border rounded-xl hover:bg-slate-50 transition-colors">
+      <div className="flex items-center gap-3">
+        <IconBox icon={icon} bg={iconBg} color={iconColor} size="sm"/>
+        <div>
+          <Text variant="body" className="block font-medium">{label}</Text>
+          <Text variant="caption" className="block">{sub}</Text>
+        </div>
+      </div>
+      {action&&<Button variant="ghost" size="xs" onClick={onAction}>{action}</Button>}
+    </div>
+  );
+}
+
+// ── Molecule: NotifRow (settings) ───────────────────────────────
+function NotifSettingRow({item}){
+  const[on,setOn]=useState(item.on);
+  return(
+    <div className="flex items-center justify-between p-3 border border-border rounded-xl hover:bg-slate-50 transition-colors">
+      <div className="flex items-center gap-3">
+        <IconBox icon={item.icon} bg="#e8e8e8" color="#64748B" size="sm"/>
+        <div>
+          <Text variant="body" className="block font-medium">{item.label}</Text>
+          <Text variant="caption" className="block">{item.sub}</Text>
+        </div>
+      </div>
+      <Toggle on={on} onChange={setOn}/>
+    </div>
+  );
+}
+
+// ── Molecule: BillingUsageRow ────────────────────────────────────
+function BillingUsageRow({label,used,limit}){
+  return(
+    <div>
+      <div className="flex justify-between text-xs mb-1">
+        <Text variant="body" className="font-medium">{label}</Text>
+        <Text variant="caption">{used.toLocaleString()} / {limit.toLocaleString()}</Text>
+      </div>
+      <ProgressBar value={used} max={limit}/>
+    </div>
+  );
+}
+
+// ── Molecule: DateRangePicker ────────────────────────────────────
+function DateRangePicker({selected,onChange}){
+  const ranges=['Last 7 days','Last 30 days','Last 90 days','This Year'];
+  return(
+    <div className="flex items-center gap-1 bg-slate-50 border border-border rounded-lg p-1">
+      {ranges.map(r=>(
+        <Button key={r} variant="chip" size="sm" active={selected===r} onClick={()=>onChange(r)}>{r}</Button>
+      ))}
+    </div>
+  );
+}
+
+// ── Molecule: ModeToggle ─────────────────────────────────────────
+function ModeToggle({mode,onChange}){
+  return(
+    <div className="flex items-center gap-2 bg-slate-50 border border-border rounded-lg p-1">
+      <Button variant={mode==='Actuals'?'primary':'chip'} size="sm" active={mode==='Actuals'} onClick={()=>onChange('Actuals')}>Actuals</Button>
+      <Button variant={mode==='Budgeted'?'amber':'chip'} size="sm" active={mode==='Budgeted'} onClick={()=>onChange('Budgeted')}>Budgeted</Button>
+    </div>
+  );
+}
+
+// ════════════════════════════════════════════════════════════════
+//  ░░ ORGANISMS — complex, self-contained UI sections
+// ════════════════════════════════════════════════════════════════
+
+// ── Organism: Sidebar ────────────────────────────────────────────
+const NAV=[
+  {id:'dashboard',  label:'Dashboard',  icon:'LayoutDashboard'},
+  {id:'accounts',   label:'Accounts',   icon:'Landmark'},
+  {id:'cashflow',   label:'Cash Flow',  icon:'TrendingUp'},
+  {id:'investments',label:'Investments',icon:'PieChart'},
+  {id:'reports',    label:'Reports',    icon:'FileBarChart'},
+  {id:'settings',   label:'Settings',   icon:'Settings'},
+];
+
+function Sidebar({collapsed,setCollapsed,active,setActive,onSettings}){
+  return(
+    <aside className={`flex flex-col h-screen bg-white border-r border-border sticky top-0 transition-all duration-300 ${collapsed?'w-16':'w-56'} shrink-0`}>
+      <div className={`flex items-center h-16 border-b border-border px-4 ${collapsed?'justify-center':'gap-3'}`}>
+        <img src="uploads/logo.svg" className="w-7 h-7 rounded-lg object-contain shrink-0" alt="Ledgerly"/>
+        {!collapsed&&<Text variant="body" className="font-semibold text-slate-800 tracking-tight text-xl">Ledgerly</Text>}
+      </div>
+      <nav className="flex-1 py-4 flex flex-col gap-0.5 px-2">
+        {NAV.map(item=><NavItem key={item.id} item={item} active={active===item.id} collapsed={collapsed} onClick={()=>setActive(item.id)}/>)}
+      </nav>
+      <div className="border-t border-border p-3">
+        <NavItem item={{id:'settings',label:'Settings',icon:'Settings'}} active={false} collapsed={collapsed} onClick={()=>onSettings('workspace')}/>
+        <button onClick={()=>setCollapsed(!collapsed)}
+          className={`sidebar-item flex items-center gap-3 rounded-lg px-3 py-2 text-sm w-full text-left text-slate-400 hover:text-slate-600 mt-1 ${collapsed?'justify-center':''}`}>
+          <Icon name={collapsed?'ChevronRight':'ChevronLeft'} size={14}/>
+          {!collapsed&&<Text variant="caption">Collapse</Text>}
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+// ── Organism: ProfileDropdown ────────────────────────────────────
+function ProfileDropdown({onClose,onSettings}){
+  const ref=useRef(null);
+  useOutsideClick(ref,onClose);
+  const sections=[
+    {title:'Personal Account',items:[
+      {icon:'User',       label:'Profile',      sub:'James Chen · CFO'},
+      {icon:'Shield',     label:'Security',     sub:'2FA enabled'},
+      {icon:'Key',        label:'API Keys',     sub:'3 active keys'},
+      {icon:'CreditCard', label:'Billing',      sub:'Pro · $299/mo', onClick:()=>{onClose();onSettings('billing');}},
+    ]},
+    {title:'Workspace',items:[
+      {icon:'Building2',  label:'Organization', sub:'Ledgerly Inc.'},
+      {icon:'Users',      label:'Team Members', sub:'12 members'},
+      {icon:'Bell',       label:'Notifications',sub:'Customize alerts',onClick:()=>{onClose();onSettings('notifications');}},
+    ]},
+  ];
+  return(
+    <div ref={ref} className="dropdown-enter absolute right-0 top-12 w-72 bg-white/90 border border-border rounded-2xl shadow-2xl z-50 overflow-hidden"
+      style={{backdropFilter:'blur(12px)',WebkitBackdropFilter:'blur(12px)'}}>
+      <div className="px-4 py-3.5 border-b border-border bg-slate-50/60 flex items-center gap-3">
+        <Avatar src="uploads/oleh_kostiakov_photo-d80e5518.png" size="lg"/>
+        <div>
+          <Text variant="body" className="block font-semibold">James Chen</Text>
+          <Text variant="caption" className="block">james@ledgerly.io · CFO</Text>
+        </div>
+        <Badge color="carbon" className="ml-auto">Pro</Badge>
+      </div>
+      {sections.map((sec,si)=>(
+        <div key={si} className="px-2 py-2 border-b border-border/60">
+          <Text variant="label" className="block px-3 py-1 mb-1">{sec.title}</Text>
+          {sec.items.map((item,ii)=>(
+            <button key={ii} className="menu-item w-full" onClick={item.onClick}>
+              <IconBox icon={item.icon} bg="#e8e8e8" color="#64748B" size="sm"/>
+              <span className="flex-1 text-left">
+                <Text variant="body" className="block font-medium">{item.label}</Text>
+                <Text variant="caption" className="block">{item.sub}</Text>
+              </span>
+              <Icon name="ChevronRight" size={12} className="text-slate-300"/>
+            </button>
+          ))}
+        </div>
+      ))}
+      <div className="px-2 py-2">
+        <button className="menu-item danger w-full" onClick={onClose}>
+          <IconBox icon="LogOut" bg="#FFF1F2" color="#da1e28" size="sm"/>
+          <Text variant="body" className="font-medium">Sign Out</Text>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── Organism: NotificationPanel ──────────────────────────────────
+function NotificationPanel({onClose}){
+  const ref=useRef(null);
+  useOutsideClick(ref,onClose);
+  const[notifs,setNotifs]=useState(NOTIFS_INIT);
+  const unread=notifs.filter(n=>n.unread).length;
+  const markAll=()=>setNotifs(ns=>ns.map(n=>({...n,unread:false})));
+  const markOne=(id)=>setNotifs(ns=>ns.map(n=>n.id===id?{...n,unread:false}:n));
+  return(
+    <div ref={ref} className="notif-panel absolute right-0 top-11 w-80 bg-white/95 border border-border rounded-2xl shadow-2xl z-50 overflow-hidden"
+      style={{backdropFilter:'blur(20px)',WebkitBackdropFilter:'blur(20px)'}}>
+      <div className="flex items-center justify-between px-4 py-3 border-b border-border">
+        <div className="flex items-center gap-2">
+          <Text variant="heading">Notifications</Text>
+          {unread>0&&<Badge color="white">{unread}</Badge>}
+        </div>
+        {unread>0&&<Button variant="ghost" size="xs" onClick={markAll}>Mark all as read</Button>}
+      </div>
+      <div className="overflow-y-auto max-h-96">
+        {notifs.length===0
+          ?<div className="flex flex-col items-center justify-center py-12 px-6 text-center">
+            <IconBox icon="CheckCircle" bg="#e8e8e8" color="#6f6f6f" size="md"/>
+            <Text variant="body" className="block mt-3 font-medium text-slate-600">You're all caught up</Text>
+            <Text variant="caption" className="block mt-1">No new notifications right now</Text>
+          </div>
+          :notifs.map(n=><NotifItem key={n.id} notif={n} onRead={markOne}/>)
+        }
+      </div>
+      <div className="border-t border-border px-4 py-2.5 flex justify-center">
+        <Button variant="link" size="xs" onClick={onClose}>
+          View all activity <Icon name="ArrowRight" size={11} className="ml-1"/>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// ── Organism: SettingsModal ──────────────────────────────────────
+function SettingsModal({initialTab='workspace',onClose}){
+  const[tab,setTab]=useState(initialTab);
+  const ref=useRef(null);
+  useEffect(()=>{const h=(e)=>{if(ref.current&&e.target===ref.current)onClose();};document.addEventListener('mousedown',h);return()=>document.removeEventListener('mousedown',h);},[]);
+  const tabs=['Workspace','Notifications','Billing'];
+  return(
+    <div ref={ref} className="overlay-enter fixed inset-0 z-[100] flex items-center justify-center"
+      style={{background:'rgba(15,23,42,0.35)',backdropFilter:'blur(4px)',WebkitBackdropFilter:'blur(4px)'}}>
+      <div className="modal-enter bg-white/95 border border-border rounded-2xl shadow-2xl w-[580px] max-h-[80vh] flex flex-col overflow-hidden"
+        style={{backdropFilter:'blur(16px)',WebkitBackdropFilter:'blur(16px)'}}>
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+          <div className="flex items-center gap-2.5">
+            <IconBox icon="Settings" bg="#edf5ff" color="#0f62fe" size="sm"/>
+            <Text variant="heading">System Settings</Text>
+          </div>
+          <Button variant="icon" size="icon-xs" onClick={onClose}><Icon name="X" size={14}/></Button>
+        </div>
+        <div className="flex border-b border-border px-6">
+          {tabs.map(t=>(
+            <Button key={t} variant="tab" size="xs" className="px-4 py-3" active={tab===t.toLowerCase()} onClick={()=>setTab(t.toLowerCase())}>{t}</Button>
+          ))}
+        </div>
+        <div className="flex-1 overflow-y-auto p-6">
+          {tab==='workspace'&&<div className="tab-anim space-y-5">
+            <div>
+              <Text variant="label" className="block mb-2">Organization</Text>
+              <div className="space-y-3">
+                <MenuRow icon="Building2" bg="#edf5ff" color="#0f62fe" label="Workspace Name" sub="Ledgerly Inc." action="Edit"/>
+                <MenuRow icon="Globe" label="Fiscal Year" sub="January – December" action="Change"/>
+                <MenuRow icon="Users" label="Team Members" sub="12 active · 2 pending" action="Manage"/>
+              </div>
+            </div>
+            <div>
+              <Text variant="label" className="block mb-2">Danger Zone</Text>
+              <div className="p-3 border border-red-100 rounded-xl bg-red-50/40 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <Icon name="Trash2" size={15} className="text-red-400"/>
+                  <div>
+                    <Text variant="body" className="block font-medium text-red-600">Delete Workspace</Text>
+                    <Text variant="caption" className="block text-red-400">This action cannot be undone</Text>
+                  </div>
+                </div>
+                <Button variant="danger" size="xs">Delete</Button>
+              </div>
+            </div>
+          </div>}
+          {tab==='notifications'&&<div className="tab-anim space-y-3">
+            <Text variant="caption" className="block mb-4">Choose what alerts you receive and how.</Text>
+            {[
+              {icon:'TrendingDown',label:'Burn Rate Alerts',      sub:'Notify when burn exceeds budget by 10%', on:true},
+              {icon:'DollarSign', label:'Large Transactions',     sub:'Alerts for transactions over $50,000',  on:true},
+              {icon:'BarChart3',  label:'Weekly Cash Flow',       sub:'Every Monday at 8:00 AM',               on:false},
+              {icon:'AlertTriangle',label:'Liquidity Warnings',   sub:'When liquidity drops below $200K',      on:true},
+              {icon:'FileBarChart',label:'Monthly Report Ready',  sub:'Auto-generated CFO report',            on:false},
+              {icon:'Bell',       label:'Team Activity',          sub:'New comments and mentions',             on:false},
+            ].map((item,i)=><NotifSettingRow key={i} item={item}/>)}
+          </div>}
+          {tab==='billing'&&<div className="tab-anim space-y-5">
+            <div className="p-4 border border-carbon/30 rounded-xl bg-carbon-light/40 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <IconBox icon="Zap" bg="#0f62fe" color="#fff"/>
+                <div>
+                  <Text variant="body" className="block font-semibold">Pro Plan</Text>
+                  <Text variant="caption" className="block">$299 / month · Billed annually</Text>
+                </div>
+              </div>
+              <Badge color="white">Active</Badge>
+            </div>
+            <div>
+              <Text variant="label" className="block mb-2">Usage This Month</Text>
+              <div className="space-y-2.5">
+                <BillingUsageRow label="API Calls"    used={82340} limit={100000}/>
+                <BillingUsageRow label="Data Exports" used={14}    limit={50}/>
+                <BillingUsageRow label="Team Seats"   used={12}    limit={20}/>
+              </div>
+            </div>
+            <div>
+              <Text variant="label" className="block mb-2">Payment Method</Text>
+              <MenuRow icon="CreditCard" label="Visa ending in 4242" sub="Expires 08 / 27" action="Update"/>
+            </div>
+          </div>}
+        </div>
+        <div className="border-t border-border px-6 py-3 flex justify-end gap-2">
+          <Button variant="secondary" size="md" onClick={onClose}>Cancel</Button>
+          <Button variant="primary"   size="md">Save Changes</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Organism: Header ─────────────────────────────────────────────
+// Reads dateRange directly from context — no props needed.
+function Header({mode,setMode,onSettings}){
+  const{dateRange,setDateRange}=useDateRange();
+  const[profileOpen,setProfileOpen]=useState(false);
+  const[notifOpen,setNotifOpen]=useState(false);
+  const unread=NOTIFS_INIT.filter(n=>n.unread).length;
+  return(
+    <header className="h-16 bg-white border-b border-border flex items-center px-6 gap-4 sticky top-0 z-20">
+      <SearchBar/>
+      <div className="flex-1"/>
+      <DateRangePicker selected={dateRange} onChange={setDateRange}/>
+      <ModeToggle mode={mode} onChange={setMode}/>
+      {/* Bell */}
+      <div className="relative">
+        <Button variant="icon" size="icon-sm" onClick={()=>{setNotifOpen(o=>!o);setProfileOpen(false);}}>
+          <Icon name="Bell" size={16}/>
+          {unread>0&&<span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-carbon">
+            <span className="notif-dot absolute inset-0 rounded-full bg-carbon"/>
+          </span>}
+        </Button>
+        {notifOpen&&<NotificationPanel onClose={()=>setNotifOpen(false)}/>}
+      </div>
+      {/* Profile */}
+      <div className="relative">
+        <button onClick={()=>{setProfileOpen(o=>!o);setNotifOpen(false);}}
+          className="flex items-center gap-2 rounded-xl px-2 py-1.5 hover:bg-slate-50 transition-colors btn">
+          <Avatar src="uploads/oleh_kostiakov_photo-d80e5518.png"/>
+          <div className="hidden sm:block text-left">
+            <Text variant="body" className="block font-semibold">James Chen</Text>
+            <Text variant="caption" className="block">CFO, Ledgerly</Text>
+          </div>
+          <Icon name={profileOpen?'ChevronUp':'ChevronDown'} size={12} className="text-slate-400"/>
+        </button>
+        {profileOpen&&<ProfileDropdown onClose={()=>setProfileOpen(false)} onSettings={(t)=>{setProfileOpen(false);onSettings(t);}}/>}
+      </div>
+    </header>
+  );
+}
+
+// ── Organism: MainChart (Cash Flow) ──────────────────────────────
+// Reads dateRange from context for the subtitle label.
+function MainChart({data,mode}){
+  const{dateRange}=useDateRange();
+  const vis=useMounted(300);
+  const canvasRef=useRef(null);
+  const chartRef=useRef(null);
+  useEffect(()=>{
+    if(!canvasRef.current)return;
+    if(chartRef.current)chartRef.current.destroy();
+    const ctx=canvasRef.current.getContext('2d');
+    const ig=ctx.createLinearGradient(0,0,0,280);ig.addColorStop(0,'rgba(99,91,255,0.15)');ig.addColorStop(1,'rgba(99,91,255,0)');
+    const og=ctx.createLinearGradient(0,0,0,280);og.addColorStop(0,'rgba(244,63,94,0.12)');og.addColorStop(1,'rgba(244,63,94,0)');
+    chartRef.current=new Chart(ctx,{type:'line',data:{
+      labels:data.labels,
+      datasets:[
+        {label:'Inflow', data:data.inflow, borderColor:'#0f62fe',backgroundColor:ig,borderWidth:2,tension:0.4,fill:true,pointRadius:0,pointHoverRadius:5,pointHoverBackgroundColor:'#0f62fe',pointHoverBorderColor:'#fff',pointHoverBorderWidth:2},
+        {label:'Outflow',data:data.outflow,borderColor:'#da1e28',backgroundColor:og,borderWidth:2,tension:0.4,fill:true,pointRadius:0,pointHoverRadius:5,pointHoverBackgroundColor:'#da1e28',pointHoverBorderColor:'#fff',pointHoverBorderWidth:2},
+      ]},
+      options:{responsive:true,maintainAspectRatio:false,interaction:{intersect:false,mode:'index'},
+        plugins:{legend:{display:false},tooltip:{backgroundColor:'#161616',titleColor:'#6f6f6f',bodyColor:'#F8FAFC',padding:12,cornerRadius:8,
+          titleFont:{family:'IBM Plex Sans',size:11},bodyFont:{family:'IBM Plex Sans',size:12,weight:'500'},
+          callbacks:{label:ctx=>` ${ctx.dataset.label}  $${(ctx.parsed.y/1000).toFixed(0)}K`}}},
+        scales:{
+          x:{grid:{display:false},ticks:{color:'#6f6f6f',font:{family:'IBM Plex Sans',size:11},maxTicksLimit:8},border:{display:false}},
+          y:{grid:{color:'#e8e8e8'},ticks:{color:'#6f6f6f',font:{family:'IBM Plex Sans',size:11},callback:v=>'$'+v/1000+'K'},border:{display:false}},
+        }}
+    });
+    return()=>{if(chartRef.current)chartRef.current.destroy();};
+  },[data]);
+  return(
+    <div className="fade-up bg-white border border-border rounded-xl p-5" style={{opacity:vis?1:0,transform:vis?'none':'translateY(14px)'}}>
+      <div className="flex items-center justify-between mb-5">
+        <div>
+          <Text variant="heading" className="block">Cash Flow</Text>
+          <Text variant="sub-heading" className="block">{mode==='Budgeted'?`Budgeted · ${dateRange}`:`Actuals · ${dateRange}`}</Text>
+        </div>
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-carbon"/><Text variant="caption">Inflow</Text></div>
+          <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-rose-400"/><Text variant="caption">Outflow</Text></div>
+          {mode==='Budgeted'&&<Badge color="amber">Budgeted</Badge>}
+        </div>
+      </div>
+      <div style={{height:'260px'}}><canvas ref={canvasRef}/></div>
+    </div>
+  );
+}
+
+// ── Organism: TransactionTable ───────────────────────────────────
+function TransactionTable({transactions}){
+  const vis=useMounted(380);
+  const[filter,setFilter]=useState('All');
+  const cats=['All','Revenue','Payroll','SaaS','Infrastructure','Marketing'];
+  const filtered=filter==='All'?transactions:transactions.filter(t=>t.category===filter);
+  return(
+    <div className="fade-up bg-white border border-border rounded-xl p-5" style={{opacity:vis?1:0,transform:vis?'none':'translateY(14px)'}}>
+      <div className="flex items-center justify-between mb-4">
+        <Text variant="heading">Recent Transactions</Text>
+        <Button variant="link" size="xs">View all <Icon name="ArrowRight" size={12} className="ml-1"/></Button>
+      </div>
+      <div className="flex gap-1.5 mb-4 overflow-x-auto pb-1">
+        {cats.map(c=><Button key={c} variant="chip" size="xs" active={filter===c} onClick={()=>setFilter(c)}>{c}</Button>)}
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full">
+          <thead><tr className="border-b border-border">
+            {['Merchant','Category','Date','Amount'].map((h,i)=>(
+              <th key={h} className={`text-xs font-medium text-slate-400 pb-2 ${i===3?'text-right':'text-left pr-4'}`}>{h}</th>
+            ))}
+          </tr></thead>
+          <tbody>
+            {filtered.map((t,i)=>(
+              <tr key={t.id} className="border-b border-border/60 hover:bg-slate-50/70 transition-colors">
+                <td className="py-3 pr-4">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-600 shrink-0">{t.logo}</div>
+                    <Text variant="body" className="font-medium">{t.merchant}</Text>
+                  </div>
+                </td>
+                <td className="py-3 pr-4"><span className={`badge ${catColors[t.catColor]||'bg-slate-100 text-slate-500'}`}>{t.category}</span></td>
+                <td className="py-3 pr-4"><Text variant="caption">{t.date}</Text></td>
+                <td className={`py-3 text-right text-sm font-semibold tabular-nums ${t.amount>0?'text-emerald-600':'text-slate-700'}`}>
+                  {t.amount>0?'+':''}{fmtFull(t.amount)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// ── Organism: AssetAllocation ────────────────────────────────────
+function AssetAllocation({allocation}){
+  const vis=useMounted(440);
+  const canvasRef=useRef(null);
+  const chartRef=useRef(null);
+  useEffect(()=>{
+    if(!canvasRef.current)return;
+    if(chartRef.current)chartRef.current.destroy();
+    chartRef.current=new Chart(canvasRef.current.getContext('2d'),{type:'doughnut',
+      data:{labels:allocation.map(a=>a.label),datasets:[{data:allocation.map(a=>a.value),backgroundColor:allocation.map(a=>a.color),borderWidth:2,borderColor:'#fff',hoverBorderWidth:3}]},
+      options:{responsive:true,maintainAspectRatio:false,cutout:'72%',
+        plugins:{legend:{display:false},tooltip:{backgroundColor:'#161616',titleColor:'#6f6f6f',bodyColor:'#F8FAFC',padding:10,cornerRadius:8,
+          callbacks:{label:ctx=>` ${ctx.label}: ${ctx.parsed}%`}}}}
+    });
+    return()=>{if(chartRef.current)chartRef.current.destroy();};
+  },[allocation]);
+  return(
+    <div className="fade-up bg-white border border-border rounded-xl p-5 h-full" style={{opacity:vis?1:0,transform:vis?'none':'translateY(14px)'}}>
+      <div className="flex items-center justify-between mb-5">
+        <div><Text variant="heading" className="block">Asset Allocation</Text><Text variant="sub-heading" className="block">Portfolio distribution</Text></div>
+        <Badge color="slate">$2.85M</Badge>
+      </div>
+      <div className="flex justify-center mb-5" style={{height:'160px'}}><canvas ref={canvasRef}/></div>
+      <div className="space-y-2">{allocation.map((a,i)=><AllocationRow key={i} item={a}/>)}</div>
+    </div>
+  );
+}
+
+// ── Organism: BudgetPanel ────────────────────────────────────────
+function BudgetPanel({budget}){
+  const vis=useMounted(500);
+  return(
+    <div className="fade-up bg-white border border-border rounded-xl p-5" style={{opacity:vis?1:0,transform:vis?'none':'translateY(14px)'}}>
+      <div className="mb-5">
+        <Text variant="heading" className="block">Budget vs. Actual</Text>
+        <Text variant="sub-heading" className="block">April 2026 spend</Text>
+      </div>
+      <div className="space-y-4">{budget.map((item,i)=><BudgetRow key={i} item={item}/>)}</div>
+    </div>
+  );
+}
+
+// ════════════════════════════════════════════════════════════════
+//  ░░ ACCOUNTS PAGE — Molecule + Organism
+// ════════════════════════════════════════════════════════════════
+
+// ── Molecule: AccountCard ────────────────────────────────────────
+// Stagger index `i` drives entrance animation; trendScale+trendSuffix come from period context.
+function AccountCard({account,i,trendScale,trendSuffix}){
+  const vis=useMounted(80+i*60);
+  const[hover,setHover]=useState(false);
+  const isNeg=account.balance<0;
+  const scaledTrend=account.trend!==0?+(account.trend*trendScale).toFixed(1):0;
+  const syncConfig={
+    live:    {dot:'bg-emerald-400',text:'text-emerald-600',label:'Live'},
+    syncing: {dot:'bg-amber-400 animate-pulse',text:'text-amber-600',label:'Syncing'},
+    error:   {dot:'bg-red-400',text:'text-red-500',label:'Error'},
+  }[account.sync]||{dot:'bg-slate-300',text:'text-slate-400',label:'Unknown'};
+
+  return(
+    <div className="fade-up bg-white border border-border rounded-2xl p-5 card-hover cursor-pointer relative overflow-hidden"
+      style={{opacity:vis?1:0,transform:vis?'none':'translateY(20px) scale(0.97)',transitionDelay:`${i*0.04}s`}}
+      onMouseEnter={()=>setHover(true)} onMouseLeave={()=>setHover(false)}>
+
+      {/* Subtle color accent top bar */}
+      <div className="absolute top-0 left-0 right-0 h-0.5 rounded-t-2xl transition-opacity duration-300"
+        style={{background:account.color,opacity:hover?1:0.4}}/>
+
+      {/* Header row */}
+      <div className="flex items-start justify-between mb-4">
+        {/* Bank logo */}
+        <div className="w-10 h-10 rounded-xl flex items-center justify-center text-white text-sm font-bold shrink-0"
+          style={{background:account.color}}>
+          {account.letter}
+        </div>
+        {/* Sync status */}
+        <div className="flex items-center gap-1.5">
+          <div className={`w-1.5 h-1.5 rounded-full ${syncConfig.dot}`}/>
+          <Text variant="caption" className={`${syncConfig.text} font-medium`}>{account.syncTime}</Text>
+        </div>
+      </div>
+
+      {/* Account info */}
+      <Text variant="caption" className="block mb-0.5">{account.institution}</Text>
+      <Text variant="body" className="block font-semibold mb-0.5">{account.type}</Text>
+      <Text variant="caption" className="block mb-4">•••• {account.last4} · {account.currency}</Text>
+
+      {/* Balance */}
+      <div className="flex items-end justify-between">
+        <div>
+          <Text variant="caption" className="block mb-0.5">Balance</Text>
+          <span className={`text-xl font-semibold tabular-nums ${isNeg?'text-red-500':'text-slate-800'}`}>
+            {isNeg?'-':''}${Math.abs(account.balance).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
+          </span>
+        </div>
+        {scaledTrend!==0&&(
+          <div className="text-right">
+            <Badge color={scaledTrend>0?'green':'red'}>
+              {scaledTrend>0?'↑':'↓'} {Math.abs(scaledTrend)}%
+            </Badge>
+            <Text variant="caption" className="block mt-0.5 text-center">{trendSuffix}</Text>
+          </div>
+        )}
+      </div>
+
+      {/* Hover actions */}
+      <div className={`flex gap-2 mt-4 pt-3 border-t border-border transition-all duration-200 ${hover?'opacity-100':'opacity-0'}`}>
+        <Button variant="secondary" size="xs" className="flex-1">View Details</Button>
+        <Button variant="ghost" size="xs"><Icon name="RefreshCw" size={12}/></Button>
+        <Button variant="ghost" size="xs"><Icon name="MoreHorizontal" size={12}/></Button>
+      </div>
+    </div>
+  );
+}
+
+// ── Molecule: AccountSummaryCard ─────────────────────────────────
+// Pass rawValue+format for animated numbers, or value for static strings.
+function AccountSummaryCard({label,rawValue,format,value,badge,icon,color,i}){
+  const vis=useMounted(40+i*50);
+  const animated=useCountUp(rawValue!=null?Math.round(rawValue):0);
+  const display=rawValue!=null?format(animated):value;
+  return(
+    <div className="fade-up bg-white border border-border rounded-xl p-4 card-hover"
+      style={{opacity:vis?1:0,transform:vis?'none':'translateY(14px)'}}>
+      <div className="flex items-center justify-between mb-3">
+        <Text variant="label">{label}</Text>
+        <IconBox icon={icon} bg={color+'22'} color={color} size="sm"/>
+      </div>
+      <div className="flex items-end justify-between">
+        <Text variant="metric" className="block">{display}</Text>
+        {badge&&<Badge color={badge.color} style={{fontSize:'10px'}}>{badge.text}</Badge>}
+      </div>
+    </div>
+  );
+}
+
+// ── Organism: AccountsPage ───────────────────────────────────────
+// Subscribes to DateRangeCtx — period selector in header updates this page.
+function AccountsPage(){
+  const{dateRange}=useDateRange();
+  const periodMeta=ACCOUNT_PERIOD_META[dateRange]||ACCOUNT_PERIOD_META['Last 30 days'];
+  const[view,setView]=useState('grid');
+  const[filter,setFilter]=useState('All');
+  const[showAddModal,setShowAddModal]=useState(false);
+  const filters=['All','Checking','Savings','Credit','Brokerage','Treasury'];
+  const filtered=filter==='All'?ACCOUNTS:ACCOUNTS.filter(a=>a.type.toLowerCase().includes(filter.toLowerCase()));
+
+  return(
+    <div className="p-6 space-y-6">
+
+      {/* Page Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <Text variant="heading" className="text-lg font-semibold text-slate-800 block">Accounts</Text>
+            <Badge color="carbon">{periodMeta.label}</Badge>
+          </div>
+          <Text variant="caption" className="block mt-0.5">{ACCOUNT_SUMMARY.connectedAccounts} connected · Last refresh {ACCOUNT_SUMMARY.lastRefresh}</Text>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={()=>{}}>
+            <Icon name="Download" size={13} className="mr-1.5"/>Export CSV
+          </Button>
+          <Button variant="secondary" size="sm" onClick={()=>{}}>
+            <Icon name="ArrowLeftRight" size={13} className="mr-1.5"/>Transfer
+          </Button>
+          <Button variant="primary" size="sm" onClick={()=>setShowAddModal(true)}>
+            <Icon name="Plus" size={13} className="mr-1.5"/>Add Account
+          </Button>
+        </div>
+      </div>
+
+      {/* Summary Row — values animate when period changes */}
+      <div className="grid grid-cols-4 gap-4">
+        <AccountSummaryCard label="Total Assets"
+          rawValue={periodMeta.totalAssets} format={v=>`$${(v/1e6).toFixed(2)}M`}
+          badge={{color:'green',text:`+${periodMeta.netChange}% ${periodMeta.trendSuffix}`}}
+          icon="TrendingUp" color="#198038" i={0}/>
+        <AccountSummaryCard label="Total Liabilities"
+          value={`$${ACCOUNT_SUMMARY.totalLiabilities.toLocaleString()}`}
+          icon="CreditCard" color="#da1e28" i={1}/>
+        <AccountSummaryCard label="Net Position"
+          rawValue={periodMeta.netPosition} format={v=>`$${(v/1e6).toFixed(2)}M`}
+          icon="DollarSign" color="#0f62fe" i={2}/>
+        <AccountSummaryCard label="Connected Accounts"
+          value={ACCOUNT_SUMMARY.connectedAccounts}
+          icon="Landmark" color="#0072c3" i={3}/>
+      </div>
+
+      {/* Filter + View Toggle */}
+      <div className="flex items-center justify-between">
+        <div className="flex gap-1.5 overflow-x-auto">
+          {filters.map(f=>(
+            <Button key={f} variant="chip" size="xs" active={filter===f} onClick={()=>setFilter(f)}>{f}</Button>
+          ))}
+        </div>
+        <div className="flex items-center gap-1 bg-white border border-border rounded-lg p-1">
+          <Button variant="chip" size="xs" active={view==='grid'} onClick={()=>setView('grid')}><Icon name="LayoutGrid" size={12}/></Button>
+          <Button variant="chip" size="xs" active={view==='list'} onClick={()=>setView('list')}><Icon name="List" size={12}/></Button>
+        </div>
+      </div>
+
+      {/* Account Cards Grid */}
+      {view==='grid'?(
+        <div className="grid grid-cols-4 gap-4">
+          {filtered.map((acc,i)=><AccountCard key={acc.id} account={acc} i={i} trendScale={periodMeta.trendScale} trendSuffix={periodMeta.trendSuffix}/>)}
+        </div>
+      ):(
+        /* List view */
+        <div className="bg-white border border-border rounded-xl overflow-hidden">
+          <table className="w-full">
+            <thead><tr className="border-b border-border bg-slate-50/60">
+              {['Institution','Type','Account','Balance',`Change (${periodMeta.trendSuffix})`,'Status',''].map((h,i)=>(
+                <th key={i} className={`text-xs font-medium text-slate-400 px-5 py-3 ${i>=3?'text-right':i===0?'text-left':'text-left'}`}>{h}</th>
+              ))}
+            </tr></thead>
+            <tbody>
+              {filtered.map((acc,i)=>{
+                const sc={live:'bg-emerald-400',syncing:'bg-amber-400',error:'bg-red-400'}[acc.sync];
+                const st=acc.trend!==0?+(acc.trend*periodMeta.trendScale).toFixed(1):0;
+                return(
+                  <tr key={acc.id} className="border-b border-border/60 hover:bg-slate-50/50 transition-colors" style={{animation:`fadeUp 0.3s ease ${i*0.04}s both`}}>
+                    <td className="px-5 py-3.5">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-7 h-7 rounded-lg flex items-center justify-center text-white text-xs font-bold" style={{background:acc.color}}>{acc.letter}</div>
+                        <Text variant="body" className="font-medium">{acc.bank}</Text>
+                      </div>
+                    </td>
+                    <td className="px-5 py-3.5"><Text variant="caption">{acc.type}</Text></td>
+                    <td className="px-5 py-3.5"><Text variant="caption">•••• {acc.last4}</Text></td>
+                    <td className="px-5 py-3.5 text-right">
+                      <span className={`text-sm font-semibold tabular-nums ${acc.balance<0?'text-red-500':'text-slate-800'}`}>
+                        {acc.balance<0?'-':''}${Math.abs(acc.balance).toLocaleString('en-US',{minimumFractionDigits:2})}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3.5 text-right">
+                      {st!==0&&<Badge color={st>0?'green':'red'} style={{fontSize:'10px'}}>{st>0?'↑':'↓'}{Math.abs(st)}% {periodMeta.trendSuffix}</Badge>}
+                    </td>
+                    <td className="px-5 py-3.5 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <div className={`w-1.5 h-1.5 rounded-full ${sc}`}/>
+                        <Text variant="caption" className="capitalize">{acc.sync}</Text>
+                      </div>
+                    </td>
+                    <td className="px-5 py-3.5 text-right">
+                      <Button variant="ghost" size="xs">Details</Button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Add Account Modal */}
+      {showAddModal&&(
+        <div className="overlay-enter fixed inset-0 z-[100] flex items-center justify-center"
+          style={{background:'rgba(15,23,42,0.35)',backdropFilter:'blur(4px)'}}>
+          <div className="modal-enter bg-white border border-border rounded-2xl shadow-2xl w-[440px] overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+              <div className="flex items-center gap-2.5">
+                <IconBox icon="Landmark" bg="#edf5ff" color="#0f62fe" size="sm"/>
+                <Text variant="heading">Connect Account</Text>
+              </div>
+              <Button variant="icon" size="icon-xs" onClick={()=>setShowAddModal(false)}><Icon name="X" size={14}/></Button>
+            </div>
+            <div className="p-6 space-y-3">
+              <Text variant="caption" className="block mb-4">Select your institution to begin secure OAuth connection.</Text>
+              {[
+                {name:'Chase',color:'#1A56DB',letter:'C'},{name:'Bank of America',color:'#C00',letter:'B'},
+                {name:'Mercury',color:'#0f62fe',letter:'M'},{name:'Stripe Treasury',color:'#0f62fe',letter:'St'},
+                {name:'Brex',color:'#FF6B6B',letter:'B'},{name:'Other',color:'#64748B',letter:'?'},
+              ].map((b,i)=>(
+                <button key={i} className="w-full flex items-center gap-3 p-3 border border-border rounded-xl hover:bg-slate-50 hover:border-carbon/40 transition-all text-left btn">
+                  <div className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-bold" style={{background:b.color}}>{b.letter}</div>
+                  <Text variant="body" className="font-medium">{b.name}</Text>
+                  <Icon name="ChevronRight" size={14} className="ml-auto text-slate-300"/>
+                </button>
+              ))}
+            </div>
+            <div className="px-6 py-4 border-t border-border bg-slate-50/60 flex items-center gap-2">
+              <Icon name="Lock" size={12} className="text-slate-400"/>
+              <Text variant="caption">256-bit encrypted · Read-only access · SOC 2 compliant</Text>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ════════════════════════════════════════════════════════════════
+//  ░░ CASH FLOW PAGE — data + molecules + organisms
+// ════════════════════════════════════════════════════════════════
+
+// Category metadata: color, background, inflow/outflow type
+const CF_CAT_META={
+  Revenue:        {color:'#198038',bg:'#ECFDF5',type:'in'},
+  Funding:        {color:'#0f62fe',bg:'#edf5ff',type:'in'},
+  Payroll:        {color:'#da1e28',bg:'#FFF1F2',type:'out'},
+  Infrastructure: {color:'#3B82F6',bg:'#EFF6FF',type:'out'},
+  Marketing:      {color:'#f1c21b',bg:'#FFFBEB',type:'out'},
+  SaaS:           {color:'#0072c3',bg:'#ECFEFF',type:'out'},
+  Facilities:     {color:'#8B5CF6',bg:'#F5F3FF',type:'out'},
+};
+const CF_ALL_CATS=Object.keys(CF_CAT_META);
+
+// Per-period stacked category chart data
+const CF_CHART_DATA={
+  'Last 7 days':{
+    labels:['Apr 14','Apr 15','Apr 16','Apr 17','Apr 18','Apr 19','Apr 20'],
+    cats:{
+      Revenue:        [0,      0,       0,      0,       142800,  0,      0     ],
+      Funding:        [0,      0,       500000, 0,       0,       0,      0     ],
+      Payroll:        [0,      0,       0,      0,       -89200,  0,      0     ],
+      Infrastructure: [0,      0,       0,      0,       0,       0,      -18420],
+      Marketing:      [0,      0,       0,      -22100,  0,       0,      0     ],
+      SaaS:           [0,      0,       -960,   0,       0,       -8940,  0     ],
+      Facilities:     [0,      -28000,  0,      0,       0,       0,      0     ],
+    },
+  },
+  'Last 30 days':{
+    labels:['Mar 24–30','Mar 31–Apr 6','Apr 7–13','Apr 14–20'],
+    cats:{
+      Revenue:        [141200, 145600, 138400, 142800 ],
+      Funding:        [0,      0,      0,      500000 ],
+      Payroll:        [-89200, -89200, -89200, -89200 ],
+      Infrastructure: [-18420, -21300, -12800, -18420 ],
+      Marketing:      [-18400, 0,      -8400,  -22100 ],
+      SaaS:           [-27580, -2400,  -6000,  -9900  ],
+      Facilities:     [0,      0,      0,      -28000 ],
+    },
+  },
+  'Last 90 days':{
+    labels:['January','February','March','April (partial)'],
+    cats:{
+      Revenue:        [530000,  540000,  572000,  569600 ],
+      Funding:        [0,       0,       0,       500000 ],
+      Payroll:        [-356800, -356800, -356800, -267600],
+      Infrastructure: [-72000,  -75000,  -78000,  -65000 ],
+      Marketing:      [-38000,  -45000,  -52000,  -52000 ],
+      SaaS:           [-28000,  -32000,  -34000,  -24000 ],
+      Facilities:     [-84000,  -84000,  -84000,  -56000 ],
+    },
+  },
+  'This Year':{
+    labels:['Jan','Feb','Mar','Apr','May ▸','Jun ▸','Jul ▸','Aug ▸','Sep ▸','Oct ▸','Nov ▸','Dec ▸'],
+    cats:{
+      Revenue:        [530000,540000,572000,569600,590000,610000,630000,650000,670000,690000,710000,750000],
+      Funding:        [0,0,0,500000,0,0,800000,0,0,0,0,0],
+      Payroll:        [-356800,-356800,-356800,-267600,-356800,-356800,-356800,-356800,-356800,-356800,-356800,-356800],
+      Infrastructure: [-72000,-75000,-78000,-65000,-70000,-72000,-75000,-75000,-78000,-80000,-82000,-85000],
+      Marketing:      [-38000,-45000,-52000,-52000,-55000,-60000,-65000,-65000,-68000,-70000,-72000,-80000],
+      SaaS:           [-28000,-32000,-34000,-24000,-28000,-30000,-30000,-32000,-32000,-34000,-34000,-36000],
+      Facilities:     [-84000,-84000,-84000,-56000,-84000,-84000,-84000,-84000,-84000,-84000,-84000,-84000],
+    },
+  },
+};
+
+// Grouped transactions for the Cash Flow page list view
+const CF_TXN_GROUPS=[
+  {week:'Apr 14–20, 2026',key:'w1',defaultOpen:true, txns:[
+    {id:1, merchant:'Investor Transfer', category:'Funding',        date:'Apr 16',amount:+500000,logo:'I', note:'Series A tranche 2'},
+    {id:2, merchant:'Stripe Inc.',       category:'Revenue',        date:'Apr 18',amount:+142800,logo:'St',note:'April SaaS revenue'},
+    {id:3, merchant:'Payroll Run',       category:'Payroll',        date:'Apr 18',amount:-89200, logo:'P', note:'Semi-monthly payroll'},
+    {id:4, merchant:'Office Lease',      category:'Facilities',     date:'Apr 15',amount:-28000, logo:'O', note:'Monthly office rent'},
+    {id:5, merchant:'Google Ads',        category:'Marketing',      date:'Apr 17',amount:-22100, logo:'G', note:'Q2 ad spend'},
+    {id:6, merchant:'AWS',               category:'Infrastructure', date:'Apr 20',amount:-18420, logo:'A', note:'Cloud compute & storage'},
+    {id:7, merchant:'Salesforce',        category:'SaaS',           date:'Apr 19',amount:-8940,  logo:'S', note:'CRM licenses'},
+    {id:8, merchant:'Notion',            category:'SaaS',           date:'Apr 16',amount:-960,   logo:'N', note:'Team workspace'},
+  ]},
+  {week:'Apr 7–13, 2026',key:'w2',defaultOpen:false,txns:[
+    {id:9, merchant:'Stripe Inc.',       category:'Revenue',        date:'Apr 13',amount:+138400,logo:'St',note:'Weekly payout'},
+    {id:10,merchant:'Payroll Run',       category:'Payroll',        date:'Apr 11',amount:-89200, logo:'P', note:'Semi-monthly payroll'},
+    {id:11,merchant:'Google Cloud',      category:'Infrastructure', date:'Apr 8', amount:-12800, logo:'GC',note:'BigQuery & GKE'},
+    {id:12,merchant:'LinkedIn Ads',      category:'Marketing',      date:'Apr 9', amount:-8400,  logo:'Li',note:'B2B campaigns'},
+    {id:13,merchant:'HubSpot',           category:'SaaS',           date:'Apr 10',amount:-4800,  logo:'H', note:'Marketing Hub Pro'},
+    {id:14,merchant:'Zoom',              category:'SaaS',           date:'Apr 7', amount:-1200,  logo:'Z', note:'Business plan'},
+  ]},
+  {week:'Mar 31–Apr 6, 2026',key:'w3',defaultOpen:false,txns:[
+    {id:15,merchant:'Stripe Inc.',       category:'Revenue',        date:'Apr 6', amount:+145600,logo:'St',note:'Weekly payout'},
+    {id:16,merchant:'Payroll Run',       category:'Payroll',        date:'Apr 1', amount:-89200, logo:'P', note:'Semi-monthly payroll'},
+    {id:17,merchant:'AWS',               category:'Infrastructure', date:'Apr 4', amount:-21300, logo:'A', note:'Cloud services'},
+    {id:18,merchant:'Figma',             category:'SaaS',           date:'Apr 3', amount:-2400,  logo:'Fi',note:'Design team seats'},
+  ]},
+  {week:'Mar 24–30, 2026',key:'w4',defaultOpen:false,txns:[
+    {id:19,merchant:'Stripe Inc.',       category:'Revenue',        date:'Mar 29',amount:+141200,logo:'St',note:'Weekly payout'},
+    {id:20,merchant:'Payroll Run',       category:'Payroll',        date:'Mar 27',amount:-89200, logo:'P', note:'Semi-monthly payroll'},
+    {id:21,merchant:'Google Ads',        category:'Marketing',      date:'Mar 26',amount:-18400, logo:'G', note:'Q1 ad spend'},
+    {id:22,merchant:'AWS',               category:'Infrastructure', date:'Mar 25',amount:-18420, logo:'A', note:'Cloud services'},
+    {id:23,merchant:'Intercom',          category:'SaaS',           date:'Mar 24',amount:-25480, logo:'In',note:'Support platform'},
+    {id:24,merchant:'Slack',             category:'SaaS',           date:'Mar 24',amount:-2100,  logo:'Sl',note:'Team comms'},
+  ]},
+];
+
+// ── Molecule: RunwayRing ─────────────────────────────────────────
+// SVG progress ring. `days` fills the arc; color shifts by urgency.
+function RunwayRing({days,max=365}){
+  const mounted=useMounted(200);
+  const r=54, sw=10;
+  const circ=2*Math.PI*r;
+  const pct=Math.min(days/max,1);
+  const filled=mounted?pct*circ:0;
+  const offset=circ-filled;
+  const color=days>90?'#198038':days>30?'#f1c21b':'#da1e28';
+  const trackColor=days>90?'#ECFDF5':days>30?'#FFFBEB':'#FFF1F2';
+  return(
+    <svg width={130} height={130} viewBox="0 0 130 130">
+      {/* track */}
+      <circle cx={65} cy={65} r={r} fill="none" stroke={trackColor} strokeWidth={sw}/>
+      {/* progress — starts at 12 o'clock */}
+      <circle cx={65} cy={65} r={r} fill="none" stroke={color} strokeWidth={sw}
+        strokeLinecap="round"
+        strokeDasharray={`${circ} ${circ}`}
+        strokeDashoffset={offset}
+        className="runway-ring-progress"
+        style={{transformOrigin:'65px 65px',transform:'rotate(-90deg)'}}/>
+      {/* center label */}
+      <text x={65} y={60} textAnchor="middle" fontSize={26} fontWeight={700} fontFamily="Inter" fill="#161616">{days}</text>
+      <text x={65} y={76} textAnchor="middle" fontSize={11} fontWeight={500} fontFamily="Inter" fill="#6f6f6f">days</text>
+    </svg>
+  );
+}
+
+// ── Molecule: CfKpiCard ──────────────────────────────────────────
+function CfKpiCard({label,value,sub,icon,iconBg,iconColor,dir,i}){
+  const vis=useMounted(40+i*60);
+  const animated=useCountUp(typeof value==='number'?value:0);
+  const display=typeof value==='number'?fmt(animated):value;
+  return(
+    <div className="fade-up bg-white border border-border rounded-xl p-4 card-hover"
+      style={{opacity:vis?1:0,transform:vis?'none':'translateY(14px)'}}>
+      <div className="flex items-center justify-between mb-3">
+        <Text variant="label">{label}</Text>
+        <IconBox icon={icon} bg={iconBg} color={iconColor} size="sm"/>
+      </div>
+      <Text variant="metric" className={`block text-xl mb-0.5 ${dir==='up'?'text-emerald-600':dir==='down'?'text-red-500':'text-slate-800'}`}>{dir==='up'?'+':dir==='down'?'-':''}{display}</Text>
+      <Text variant="caption">{sub}</Text>
+    </div>
+  );
+}
+
+// ── Molecule: CategoryPill ───────────────────────────────────────
+function CategoryPill({cat,active,onToggle}){
+  const m=CF_CAT_META[cat];
+  return(
+    <button onClick={()=>onToggle(cat)}
+      className="btn flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium transition-all"
+      style={{
+        background:active?m.bg:'#F8FAFC',
+        borderColor:active?m.color:'#e8e8e8',
+        color:active?m.color:'#6f6f6f',
+      }}>
+      <span className="w-1.5 h-1.5 rounded-full" style={{background:active?m.color:'#c6c6c6'}}/>
+      {cat}
+    </button>
+  );
+}
+
+// ── Organism: CashFlowCategoryChart ─────────────────────────────
+// Stacked bar: inflow categories above axis, outflow below.
+// Tooltip shows per-category breakdown + net for each period column.
+function CashFlowCategoryChart({period,activeCategories}){
+  const vis=useMounted(200);
+  const canvasRef=useRef(null);
+  const chartRef=useRef(null);
+  const chartData=CF_CHART_DATA[period]||CF_CHART_DATA['Last 30 days'];
+
+  useEffect(()=>{
+    if(!canvasRef.current)return;
+    if(chartRef.current)chartRef.current.destroy();
+    const activeCats=CF_ALL_CATS.filter(c=>activeCategories.has(c));
+    const datasets=activeCats.map(cat=>{
+      const m=CF_CAT_META[cat];
+      const hex=m.color;
+      // convert hex to rgba for bar fill
+      const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
+      return{
+        label:cat,
+        data:chartData.cats[cat]||[],
+        backgroundColor:`rgba(${r},${g},${b},0.85)`,
+        borderColor:hex,
+        borderWidth:0,
+        borderRadius:3,
+        stack:m.type==='in'?'inflow':'outflow',
+        order:m.type==='in'?1:2,
+      };
+    });
+    chartRef.current=new Chart(canvasRef.current.getContext('2d'),{
+      type:'bar',
+      data:{labels:chartData.labels,datasets},
+      options:{
+        responsive:true,maintainAspectRatio:false,
+        interaction:{intersect:false,mode:'index'},
+        plugins:{
+          legend:{display:false},
+          tooltip:{
+            backgroundColor:'#161616',padding:14,cornerRadius:10,
+            titleColor:'#6f6f6f',bodyColor:'#F8FAFC',
+            titleFont:{family:'IBM Plex Sans',size:11},bodyFont:{family:'IBM Plex Sans',size:12},
+            callbacks:{
+              label:(ctx)=>{
+                const v=ctx.parsed.y;
+                if(v===0)return null;
+                return `  ${ctx.dataset.label}: ${v>0?'+':''}$${(Math.abs(v)/1000).toFixed(0)}K`;
+              },
+              footer:(items)=>{
+                const net=items.reduce((s,i)=>s+(i.parsed.y||0),0);
+                return `\nNet: ${net>=0?'+':''}$${(Math.abs(net)/1000).toFixed(0)}K`;
+              },
+            },
+          },
+        },
+        scales:{
+          x:{stacked:true,grid:{display:false},ticks:{color:'#6f6f6f',font:{family:'IBM Plex Sans',size:11}},border:{display:false}},
+          y:{stacked:true,grid:{color:'#e8e8e8'},ticks:{color:'#6f6f6f',font:{family:'IBM Plex Sans',size:11},callback:v=>(v>=0?'+':'')+'$'+(Math.abs(v)/1000)+'K'},border:{display:false}},
+        },
+      },
+    });
+    return()=>{if(chartRef.current)chartRef.current.destroy();};
+  },[chartData,activeCategories]);
+
+  return(
+    <div className="fade-up bg-white border border-border rounded-xl p-5 h-full"
+      style={{opacity:vis?1:0,transform:vis?'none':'translateY(14px)'}}>
+      <div className="flex items-center justify-between mb-1">
+        <div>
+          <Text variant="heading" className="block">Cash Flow Breakdown</Text>
+          <Text variant="sub-heading" className="block">Inflow above · Outflow below · Hover for detail</Text>
+        </div>
+        <Badge color="slate">{period}</Badge>
+      </div>
+      <div style={{height:'280px',marginTop:'16px'}}><canvas ref={canvasRef}/></div>
+    </div>
+  );
+}
+
+// ── Organism: RunwayMonitor ──────────────────────────────────────
+function RunwayMonitor({runwayDays,monthlyBurn,availableCash}){
+  const vis=useMounted(300);
+  const animDays=useCountUp(runwayDays);
+  const animCash=useCountUp(availableCash);
+  const animBurn=useCountUp(monthlyBurn);
+  // projected exhaustion date
+  const projDate=new Date(2026,3,22); // Apr 22 2026 (today)
+  projDate.setDate(projDate.getDate()+runwayDays);
+  const projLabel=projDate.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+  const urgency=runwayDays>90?{color:'#198038',label:'Healthy',bg:'#ECFDF5'}:runwayDays>30?{color:'#f1c21b',label:'Monitor',bg:'#FFFBEB'}:{color:'#da1e28',label:'Critical',bg:'#FFF1F2'};
+  return(
+    <div className="fade-up bg-white border border-border rounded-xl p-5 flex flex-col h-full"
+      style={{opacity:vis?1:0,transform:vis?'none':'translateY(14px)'}}>
+      <div className="flex items-center justify-between mb-5">
+        <div>
+          <Text variant="heading" className="block">Runway Monitor</Text>
+          <Text variant="sub-heading" className="block">Days until cash depleted</Text>
+        </div>
+        <Badge color={runwayDays>90?'green':runwayDays>30?'amber':'red'}>{urgency.label}</Badge>
+      </div>
+      {/* Ring */}
+      <div className="flex justify-center mb-5">
+        <div className="relative">
+          <RunwayRing days={runwayDays}/>
+          {/* Outer label */}
+          <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 text-center">
+            <Text variant="caption">of 365 days</Text>
+          </div>
+        </div>
+      </div>
+      {/* Stats */}
+      <div className="space-y-3 mt-2">
+        {[
+          {label:'Available Cash',  value:'$'+animCash.toLocaleString(), icon:'Wallet',     color:'#0f62fe'},
+          {label:'Monthly Burn',    value:'$'+animBurn.toLocaleString(), icon:'Flame',      color:'#da1e28'},
+          {label:'Projected Empty', value:projLabel,                     icon:'Calendar',   color:'#f1c21b'},
+        ].map((row,i)=>(
+          <div key={i} className="flex items-center justify-between py-2 border-b border-border/60 last:border-0">
+            <div className="flex items-center gap-2">
+              <IconBox icon={row.icon} bg={row.color+'18'} color={row.color} size="sm"/>
+              <Text variant="caption">{row.label}</Text>
+            </div>
+            <Text variant="body" className="font-semibold">{row.value}</Text>
+          </div>
+        ))}
+      </div>
+      {/* Progress bar under ring for visual scale */}
+      <div className="mt-4 pt-4 border-t border-border">
+        <div className="flex justify-between mb-1.5">
+          <Text variant="caption">Cash burn progress</Text>
+          <Text variant="caption" className="font-medium" style={{color:urgency.color}}>{Math.round((runwayDays/365)*100)}% remaining</Text>
+        </div>
+        <ProgressBar value={runwayDays} max={365} color={urgency.color}/>
+      </div>
+    </div>
+  );
+}
+
+// ── Molecule: TxGroupRow ─────────────────────────────────────────
+function TxGroupRow({txn}){
+  const m=CF_CAT_META[txn.category]||{color:'#6f6f6f',bg:'#e8e8e8'};
+  const isIn=txn.amount>0;
+  return(
+    <div className="flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50/80 transition-colors">
+      {/* logo */}
+      <div className="w-7 h-7 rounded-lg flex items-center justify-center text-white text-xs font-bold shrink-0"
+        style={{background:m.color}}>
+        {txn.logo}
+      </div>
+      {/* merchant + note */}
+      <div className="flex-1 min-w-0">
+        <Text variant="body" className="block font-medium truncate">{txn.merchant}</Text>
+        <Text variant="caption" className="block truncate">{txn.note}</Text>
+      </div>
+      {/* category badge */}
+      <span className="badge hidden sm:inline-flex shrink-0" style={{background:m.bg,color:m.color,fontSize:'10px'}}>
+        {txn.category}
+      </span>
+      {/* date */}
+      <Text variant="caption" className="w-12 text-right shrink-0">{txn.date}</Text>
+      {/* amount */}
+      <span className={`text-sm font-semibold tabular-nums w-24 text-right shrink-0 ${isIn?'text-emerald-600':'text-slate-700'}`}>
+        {isIn?'+':'-'}${Math.abs(txn.amount).toLocaleString()}
+      </span>
+    </div>
+  );
+}
+
+// ── Molecule: TxGroup (collapsible week header) ──────────────────
+function TxGroup({group,activeCategories}){
+  const[open,setOpen]=useState(group.defaultOpen);
+  const filtered=group.txns.filter(t=>activeCategories.has(t.category));
+  if(!filtered.length)return null;
+  const netIn=filtered.filter(t=>t.amount>0).reduce((s,t)=>s+t.amount,0);
+  const netOut=filtered.filter(t=>t.amount<0).reduce((s,t)=>s+t.amount,0);
+  const net=netIn+netOut;
+  return(
+    <div className="bg-white border border-border rounded-xl overflow-hidden">
+      {/* group header */}
+      <button className="w-full flex items-center gap-3 px-4 py-3 hover:bg-slate-50/60 transition-colors btn text-left"
+        onClick={()=>setOpen(o=>!o)}>
+        <Icon name={open?'ChevronDown':'ChevronRight'} size={14} className="text-slate-400 shrink-0"/>
+        <Text variant="body" className="font-semibold flex-1">{group.week}</Text>
+        <div className="flex items-center gap-3 mr-1">
+          <Text variant="caption" className="text-emerald-600 font-medium">+{fmt(netIn)}</Text>
+          <Text variant="caption" className="text-slate-500">{fmt(Math.abs(netOut))}</Text>
+          <Badge color={net>=0?'green':'red'} style={{fontSize:'10px'}}>{net>=0?'+':''}{fmt(net)}</Badge>
+        </div>
+        <Text variant="caption">{filtered.length} txn{filtered.length!==1?'s':''}</Text>
+      </button>
+      {/* collapsible body */}
+      <div className="cf-group-body border-t border-border/60" style={{maxHeight:open?`${filtered.length*60+8}px`:'0px'}}>
+        {filtered.map(t=><TxGroupRow key={t.id} txn={t}/>)}
+      </div>
+    </div>
+  );
+}
+
+// ── Organism: CashFlowPage ───────────────────────────────────────
+function CashFlowPage(){
+  const{dateRange}=useDateRange();
+  const[activeCategories,setActiveCategories]=useState(()=>new Set(CF_ALL_CATS));
+
+  const toggleCat=(cat)=>setActiveCategories(prev=>{
+    const next=new Set(prev);
+    if(next.size===1&&next.has(cat))return next; // keep at least one
+    next.has(cat)?next.delete(cat):next.add(cat);
+    return next;
+  });
+  const selectAll =()=>setActiveCategories(new Set(CF_ALL_CATS));
+  const clearOthers=(cat)=>setActiveCategories(new Set([cat]));
+
+  // derive summary KPIs from chart data + active categories
+  const chartData=CF_CHART_DATA[dateRange]||CF_CHART_DATA['Last 30 days'];
+  const sumCat=(type)=>CF_ALL_CATS
+    .filter(c=>activeCategories.has(c)&&CF_CAT_META[c].type===type)
+    .reduce((s,c)=>s+(chartData.cats[c]||[]).reduce((a,b)=>a+b,0),0);
+  const totalInflow=sumCat('in');
+  const totalOutflow=Math.abs(sumCat('out'));
+  const netCashFlow=totalInflow-totalOutflow;
+
+  const availableCash=489200;
+  const monthlyBurn=124850;
+  const runwayDays=Math.floor(availableCash/monthlyBurn*30);
+
+  return(
+    <div className="p-6 space-y-5">
+
+      {/* Page header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <Text variant="heading" className="text-lg font-semibold text-slate-800 block">Cash Flow</Text>
+          <Badge color="carbon">{dateRange}</Badge>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" size="sm">
+            <Icon name="Download" size={13} className="mr-1.5"/>Export CSV
+          </Button>
+          <Button variant="secondary" size="sm">
+            <Icon name="FileBarChart" size={13} className="mr-1.5"/>PDF Report
+          </Button>
+        </div>
+      </div>
+
+      {/* KPI row */}
+      <div className="grid grid-cols-4 gap-4">
+        <CfKpiCard label="Net Cash Flow"  value={netCashFlow}   sub="inflow minus outflow" icon="TrendingUp"    iconBg={netCashFlow>=0?'#ECFDF5':'#FFF1F2'} iconColor={netCashFlow>=0?'#198038':'#da1e28'} dir={netCashFlow>=0?'up':'down'} i={0}/>
+        <CfKpiCard label="Total Inflow"   value={totalInflow}   sub="all inflow sources"   icon="ArrowDownCircle" iconBg="#ECFDF5" iconColor="#198038" dir="up"   i={1}/>
+        <CfKpiCard label="Total Outflow"  value={totalOutflow}  sub="all outflow categories"icon="ArrowUpCircle"  iconBg="#FFF1F2" iconColor="#da1e28" dir="down" i={2}/>
+        <CfKpiCard label="Monthly Burn"   value={monthlyBurn}   sub={`${runwayDays} days runway`} icon="Flame" iconBg="#FFFBEB" iconColor="#f1c21b" dir={null} i={3}/>
+      </div>
+
+      {/* Chart + Runway split */}
+      <div className="grid grid-cols-5 gap-4" style={{minHeight:'360px'}}>
+        <div className="col-span-3">
+          <CashFlowCategoryChart period={dateRange} activeCategories={activeCategories}/>
+        </div>
+        <div className="col-span-2">
+          <RunwayMonitor runwayDays={runwayDays} monthlyBurn={monthlyBurn} availableCash={availableCash}/>
+        </div>
+      </div>
+
+      {/* Category filter bar */}
+      <div className="bg-white border border-border rounded-xl p-4">
+        <div className="flex items-center justify-between mb-3">
+          <Text variant="heading">Filter by Category</Text>
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="xs" onClick={selectAll}>Select all</Button>
+            <span className="text-slate-200">|</span>
+            <Text variant="caption">{activeCategories.size} of {CF_ALL_CATS.length} active</Text>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {CF_ALL_CATS.map(cat=>(
+            <CategoryPill key={cat} cat={cat} active={activeCategories.has(cat)} onToggle={toggleCat}/>
+          ))}
+        </div>
+        {/* legend divider */}
+        <div className="flex gap-4 mt-3 pt-3 border-t border-border">
+          <div className="flex items-center gap-1.5">
+            <div className="w-3 h-3 rounded bg-emerald-100 border border-emerald-300"/>
+            <Text variant="caption">Inflow categories</Text>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <div className="w-3 h-3 rounded bg-red-100 border border-red-300"/>
+            <Text variant="caption">Outflow categories</Text>
+          </div>
+          <Text variant="caption" className="ml-auto">Click a pill to isolate · Click again to restore</Text>
+        </div>
+      </div>
+
+      {/* Grouped transaction list */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <Text variant="heading">Transactions by Week</Text>
+          <Text variant="caption">{CF_TXN_GROUPS.reduce((s,g)=>s+g.txns.filter(t=>activeCategories.has(t.category)).length,0)} transactions visible</Text>
+        </div>
+        {CF_TXN_GROUPS.map(g=><TxGroup key={g.key} group={g} activeCategories={activeCategories}/>)}
+      </div>
+
+    </div>
+  );
+}
+
+// ════════════════════════════════════════════════════════════════
+//  ░░ INVESTMENTS DATA
+// ════════════════════════════════════════════════════════════════
+const INV_ASSET_META={
+  'Public Equities':{ color:'#0f62fe', bg:'#edf5ff' },
+  'Fixed Income':   { color:'#0072c3', bg:'#ECFEFF' },
+  'Cash & Equiv.':  { color:'#198038', bg:'#ECFDF5' },
+  'Real Estate':    { color:'#f1c21b', bg:'#FFFBEB' },
+  'Alternatives':   { color:'#da1e28', bg:'#FFF1F2' },
+};
+const INV_SPARKLINES={
+  'Public Equities': [100,100.3,100.1,100.9,101.4,102.0,101.4],
+  'Fixed Income':    [100,100.1,100.2,100.2,100.5,100.6,100.8],
+  'Cash & Equiv.':   [100,100.0,100.1,100.1,100.2,100.2,100.3],
+  'Real Estate':     [100, 99.8,100.0, 99.6, 99.8, 99.7,100.1],
+  'Alternatives':    [100,100.5,100.2,101.4,101.0,101.8,103.1],
+};
+const INV_PERIOD_DATA={
+  'Last 7 days': { totalValue:1866340, change:+1.4, gain:+25790,  unrealizedPnl:+107640, realizedPnl:+18200, dividends:+2840 },
+  'Last 30 days':{ totalValue:1894879, change:+3.8, gain:+69340,  unrealizedPnl:+118210, realizedPnl:+22400, dividends:+9120 },
+  'Last 90 days':{ totalValue:1966340, change:+8.9, gain:+160720, unrealizedPnl:+132870, realizedPnl:+42100, dividends:+24600 },
+  'This Year':   { totalValue:2064120, change:+18.7,gain:+326480, unrealizedPnl:+198430, realizedPnl:+91050, dividends:+47200 },
+};
+const INV_ALLOCATION_BY_PERIOD={
+  'Last 7 days': [
+    {label:'Public Equities',value:41,amount:1195000,color:'#0f62fe'},
+    {label:'Fixed Income',   value:24,amount:650000, color:'#0072c3'},
+    {label:'Cash & Equiv.',  value:17,amount:484000, color:'#198038'},
+    {label:'Real Estate',    value:11,amount:312000, color:'#f1c21b'},
+    {label:'Alternatives',   value:7, amount:198500, color:'#da1e28'},
+  ],
+  'Last 30 days':[
+    {label:'Public Equities',value:42,amount:1195864,color:'#0f62fe'},
+    {label:'Fixed Income',   value:23,amount:654883, color:'#0072c3'},
+    {label:'Cash & Equiv.',  value:17,amount:484044, color:'#198038'},
+    {label:'Real Estate',    value:11,amount:313205, color:'#f1c21b'},
+    {label:'Alternatives',   value:7, amount:199312, color:'#da1e28'},
+  ],
+  'Last 90 days':[
+    {label:'Public Equities',value:43,amount:1218000,color:'#0f62fe'},
+    {label:'Fixed Income',   value:22,amount:622500, color:'#0072c3'},
+    {label:'Cash & Equiv.',  value:16,amount:452900, color:'#198038'},
+    {label:'Real Estate',    value:12,amount:340100, color:'#f1c21b'},
+    {label:'Alternatives',   value:7, amount:198200, color:'#da1e28'},
+  ],
+  'This Year':[
+    {label:'Public Equities',value:44,amount:1318400,color:'#0f62fe'},
+    {label:'Fixed Income',   value:21,amount:629200, color:'#0072c3'},
+    {label:'Cash & Equiv.',  value:15,amount:449600, color:'#198038'},
+    {label:'Real Estate',    value:12,amount:359800, color:'#f1c21b'},
+    {label:'Alternatives',   value:8, amount:246000, color:'#da1e28'},
+  ],
+};
+const INV_HOLDINGS=[
+  {id:1, assetClass:'Public Equities',name:'AAPL', fullName:'Apple Inc.',                qty:420,   price:182.40, value:76608,  costBasis:71200,  pnl:+5408,  pnlPct:+7.6,  live:true},
+  {id:2, assetClass:'Public Equities',name:'MSFT', fullName:'Microsoft Corp.',            qty:180,   price:412.50, value:74250,  costBasis:68900,  pnl:+5350,  pnlPct:+7.8,  live:true},
+  {id:3, assetClass:'Public Equities',name:'NVDA', fullName:'NVIDIA Corp.',               qty:520,   price:875.00, value:455000, costBasis:415000, pnl:+40000, pnlPct:+9.6,  live:true},
+  {id:4, assetClass:'Public Equities',name:'VOO',  fullName:'Vanguard S&P 500 ETF',      qty:1200,  price:491.40, value:589680, costBasis:552000, pnl:+37680, pnlPct:+6.8,  live:false},
+  {id:5, assetClass:'Fixed Income',   name:'T-Bill',fullName:'US Treasury 6-Month',      qty:200000,price:1.00,   value:200000, costBasis:198800, pnl:+1200,  pnlPct:+0.6,  live:false},
+  {id:6, assetClass:'Fixed Income',   name:'AGG',  fullName:'iShares Core US Agg Bond',  qty:3200,  price:94.30,  value:301760, costBasis:298400, pnl:+3360,  pnlPct:+1.1,  live:true},
+  {id:7, assetClass:'Fixed Income',   name:'MUB',  fullName:'iShares Natl Muni Bond',    qty:1600,  price:94.60,  value:151360, costBasis:150200, pnl:+1160,  pnlPct:+0.8,  live:false},
+  {id:8, assetClass:'Cash & Equiv.',  name:'SGOV', fullName:'iShares 0-3 Mo T-Bill ETF', qty:4500,  price:100.20, value:450900, costBasis:450000, pnl:+900,   pnlPct:+0.2,  live:true},
+  {id:9, assetClass:'Cash & Equiv.',  name:'FZFXX',fullName:'Fidelity Govt Money Mkt',   qty:33144, price:1.00,   value:33144,  costBasis:33144,  pnl:0,      pnlPct:0.0,   live:false},
+  {id:10,assetClass:'Real Estate',    name:'VNQ',  fullName:'Vanguard Real Estate ETF',  qty:2100,  price:81.30,  value:170730, costBasis:178200, pnl:-7470,  pnlPct:-4.2,  live:true},
+  {id:11,assetClass:'Real Estate',    name:'REIT-X',fullName:'Class A Office REIT',      qty:5000,  price:28.50,  value:142500, costBasis:150000, pnl:-7500,  pnlPct:-5.0,  live:false},
+  {id:12,assetClass:'Alternatives',   name:'BTC',  fullName:'Bitcoin (via Coinbase)',    qty:1.84,  price:62400,  value:114816, costBasis:88000,  pnl:+26816, pnlPct:+30.5, live:true},
+  {id:13,assetClass:'Alternatives',   name:'ETH',  fullName:'Ethereum (via Coinbase)',   qty:24.5,  price:3420,   value:83790,  costBasis:71400,  pnl:+12390, pnlPct:+17.4, live:true},
+];
+const INV_ALL_CLASSES=Object.keys(INV_ASSET_META);
+
+// ── Atom: LiveDot ────────────────────────────────────────────────
+function LiveDot({color='#198038'}){
+  return <span className="live-dot" style={{background:color}}/>;
+}
+
+// ── Molecule: SparklineChart (mini inline Chart.js) ──────────────
+function SparklineChart({data,color}){
+  const canvasRef=useRef(null);
+  const chartRef=useRef(null);
+  useEffect(()=>{
+    if(!canvasRef.current)return;
+    if(chartRef.current)chartRef.current.destroy();
+    const ctx=canvasRef.current.getContext('2d');
+    const grad=ctx.createLinearGradient(0,0,0,50);
+    grad.addColorStop(0,color+'33');
+    grad.addColorStop(1,color+'00');
+    chartRef.current=new Chart(ctx,{
+      type:'line',
+      data:{labels:data.map((_,i)=>i),datasets:[{data,borderColor:color,backgroundColor:grad,borderWidth:2,tension:0.4,fill:true,pointRadius:0,pointHoverRadius:0}]},
+      options:{responsive:false,animation:false,plugins:{legend:{display:false},tooltip:{enabled:false}},scales:{x:{display:false},y:{display:false}}},
+    });
+    return()=>{if(chartRef.current)chartRef.current.destroy();};
+  },[data,color]);
+  return <canvas ref={canvasRef} width={110} height={50} className="inv-sparkline"/>;
+}
+
+// ── Molecule: SparklineCard ───────────────────────────────────────
+function SparklineCard({assetClass,alloc,i}){
+  const vis=useMounted(100+i*55);
+  const sparkData=INV_SPARKLINES[assetClass]||[100,100];
+  const last=sparkData[sparkData.length-1];
+  const changePct=((last-sparkData[0])/sparkData[0]*100);
+  const up=changePct>=0;
+  const meta=INV_ASSET_META[assetClass];
+  const displayVal=useCountUp(alloc.amount);
+  return(
+    <div className="card-hover fade-up bg-white border border-border rounded-xl p-4 flex flex-col gap-3"
+      style={{opacity:vis?1:0,transform:vis?'none':'translateY(14px)'}}>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{background:meta.color}}/>
+          <Text variant="caption" className="font-semibold text-slate-600 leading-tight">{assetClass}</Text>
+        </div>
+        <Badge color={up?'green':'red'} style={{fontSize:'10px'}}>{up?'+':''}{changePct.toFixed(1)}% 7d</Badge>
+      </div>
+      <div className="flex items-end justify-between gap-2">
+        <div>
+          <div className="text-lg font-semibold text-slate-800 tabular-nums leading-tight">{fmt(displayVal)}</div>
+          <Text variant="caption">{alloc.value}% of portfolio</Text>
+        </div>
+        <SparklineChart data={sparkData} color={meta.color}/>
+      </div>
+    </div>
+  );
+}
+
+// ── Molecule: InvAllocationDonut ──────────────────────────────────
+function InvAllocationDonut({allocation,selectedClass,onSelect}){
+  const canvasRef=useRef(null);
+  const chartRef=useRef(null);
+  useEffect(()=>{
+    if(!canvasRef.current)return;
+    if(chartRef.current)chartRef.current.destroy();
+    chartRef.current=new Chart(canvasRef.current.getContext('2d'),{
+      type:'doughnut',
+      data:{
+        labels:allocation.map(a=>a.label),
+        datasets:[{
+          data:allocation.map(a=>a.value),
+          backgroundColor:allocation.map(a=>selectedClass===null||selectedClass===a.label?a.color+'cc':a.color+'30'),
+          borderColor:allocation.map(a=>selectedClass===null||selectedClass===a.label?a.color:'#e8e8e8'),
+          borderWidth:allocation.map(a=>selectedClass===a.label?3:1.5),
+          hoverOffset:8,hoverBorderWidth:3,
+        }],
+      },
+      options:{
+        responsive:false,cutout:'68%',
+        plugins:{legend:{display:false},tooltip:{backgroundColor:'#161616',titleColor:'#6f6f6f',bodyColor:'#F8FAFC',padding:10,cornerRadius:8,callbacks:{label:ctx=>` ${ctx.label}: ${ctx.parsed}%`}}},
+        onClick:(_,elements)=>{
+          if(!elements.length){onSelect(null);return;}
+          const label=allocation[elements[0].index].label;
+          onSelect(selectedClass===label?null:label);
+        },
+      },
+    });
+    return()=>{if(chartRef.current)chartRef.current.destroy();};
+  },[allocation,selectedClass]);
+  return(
+    <div className="bg-white border border-border rounded-xl p-5 h-full flex flex-col">
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <Text variant="heading" className="block">Allocation</Text>
+          <Text variant="sub-heading" className="block">Click a segment or row to filter</Text>
+        </div>
+        {selectedClass&&(
+          <Button variant="ghost" size="xs" onClick={()=>onSelect(null)}>
+            <Icon name="X" size={11} className="mr-1"/>Clear
+          </Button>
+        )}
+      </div>
+      <div className="flex items-center gap-4 flex-1">
+        <canvas ref={canvasRef} width={148} height={148} className="shrink-0"/>
+        <div className="flex flex-col gap-1.5 flex-1 min-w-0">
+          {allocation.map(a=>{
+            const active=selectedClass===null||selectedClass===a.label;
+            return(
+              <button key={a.label} onClick={()=>onSelect(selectedClass===a.label?null:a.label)}
+                className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-all btn w-full ${active?'':'opacity-40'}`}
+                style={{background:selectedClass===a.label?a.color+'18':'transparent'}}>
+                <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{background:a.color}}/>
+                <Text variant="caption" className={`flex-1 truncate font-medium ${active?'text-slate-700':'text-slate-400'}`}>{a.label}</Text>
+                <Text variant="caption" className="tabular-nums shrink-0 font-semibold" style={{color:a.color}}>{a.value}%</Text>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Molecule: HoldingsTable ───────────────────────────────────────
+function HoldingsTable({selectedClass}){
+  const rows=selectedClass?INV_HOLDINGS.filter(h=>h.assetClass===selectedClass):INV_HOLDINGS;
+  const fmtPrice=(n)=>n>=100?`$${n.toFixed(2)}`:`$${n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+  return(
+    <div className="bg-white border border-border rounded-xl flex flex-col h-full">
+      <div className="flex items-center justify-between px-5 py-3.5 border-b border-border">
+        <div className="flex items-center gap-2">
+          <Text variant="heading">Holdings</Text>
+          {selectedClass&&<Badge color="carbon">{selectedClass}</Badge>}
+        </div>
+        <Text variant="caption">{rows.length} position{rows.length!==1?'s':''}</Text>
+      </div>
+      <div className="overflow-auto flex-1">
+        <table className="w-full text-sm">
+          <thead className="sticky top-0 bg-white z-10">
+            <tr className="border-b border-border">
+              <th className="text-left px-5 py-2.5 text-xs font-medium text-slate-400 uppercase tracking-wide">Asset</th>
+              <th className="text-right px-4 py-2.5 text-xs font-medium text-slate-400 uppercase tracking-wide">Price</th>
+              <th className="text-right px-4 py-2.5 text-xs font-medium text-slate-400 uppercase tracking-wide">Value</th>
+              <th className="text-right px-5 py-2.5 text-xs font-medium text-slate-400 uppercase tracking-wide">P / L</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(h=>{
+              const pos=h.pnl>0,neg=h.pnl<0;
+              const meta=INV_ASSET_META[h.assetClass];
+              return(
+                <tr key={h.id} className="border-b border-border/50 hover:bg-slate-50/60 transition-colors">
+                  <td className="px-5 py-3">
+                    <div className="flex items-center gap-2.5">
+                      {h.live?<LiveDot color="#198038"/>:<span className="w-[7px] h-[7px] shrink-0"/>}
+                      <div>
+                        <div className="font-semibold text-slate-800 text-sm leading-tight">{h.name}</div>
+                        <div className="text-xs text-slate-400 leading-tight mt-0.5 max-w-[160px] truncate">{h.fullName}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <div className="text-sm font-medium text-slate-700 tabular-nums">{fmtPrice(h.price)}</div>
+                    <div className="text-xs text-slate-400 tabular-nums">×{h.qty>=1000?h.qty.toLocaleString():h.qty}</div>
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <div className="text-sm font-semibold text-slate-800 tabular-nums">{fmt(h.value)}</div>
+                    <div className="text-xs font-medium" style={{color:meta.color}}>{h.assetClass}</div>
+                  </td>
+                  <td className="px-5 py-3 text-right">
+                    <div className={`flex items-center justify-end gap-1.5 ${pos?'text-emerald-600':neg?'text-red-500':'text-slate-400'}`}>
+                      {(pos||neg)&&<span className="w-1.5 h-1.5 rounded-full shrink-0"
+                        style={{background:pos?'#198038':'#da1e28',boxShadow:h.live?(pos?'0 0 0 3px #19803833':'0 0 0 3px #da1e2833'):'none'}}/>}
+                      {!pos&&!neg&&<span className="w-1.5 h-1.5 shrink-0"/>}
+                      <div>
+                        <div className="text-sm font-semibold tabular-nums leading-tight">{pos?'+':neg?'-':''}{fmt(Math.abs(h.pnl))}</div>
+                        <div className="text-xs font-medium tabular-nums">{pos?'+':neg?'-':''}{Math.abs(h.pnlPct).toFixed(1)}%</div>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// ── Organism: InvestmentsPage ────────────────────────────────────
+function InvestmentsPage(){
+  const{dateRange}=useDateRange();
+  const[selectedClass,setSelectedClass]=useState(null);
+  const vis=useMounted(80);
+  const periodMeta=INV_PERIOD_DATA[dateRange]||INV_PERIOD_DATA['Last 30 days'];
+  const allocation=INV_ALLOCATION_BY_PERIOD[dateRange]||INV_ALLOCATION_BY_PERIOD['Last 30 days'];
+  const totalVal=useCountUp(periodMeta.totalValue);
+  const gainVal =useCountUp(Math.abs(periodMeta.gain));
+  const up=periodMeta.gain>=0;
+  return(
+    <div className="p-6 space-y-5">
+
+      {/* Page header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <Text variant="heading" className="text-lg font-semibold text-slate-800 block">Investments</Text>
+          <Badge color="carbon">{dateRange}</Badge>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" size="sm"><Icon name="Download" size={13} className="mr-1.5"/>Export</Button>
+          <Button variant="secondary" size="sm"><Icon name="RefreshCw" size={13} className="mr-1.5"/>Refresh</Button>
+        </div>
+      </div>
+
+      {/* Portfolio summary banner */}
+      <div className="fade-up bg-white border border-border rounded-xl p-5 flex items-center gap-8 flex-wrap"
+        style={{opacity:vis?1:0,transform:vis?'none':'translateY(14px)'}}>
+        <div>
+          <Text variant="caption" className="block mb-0.5">Total Portfolio Value</Text>
+          <div className="text-3xl font-bold text-slate-800 tabular-nums">{fmt(totalVal)}</div>
+        </div>
+        <div className="h-10 w-px bg-border hidden sm:block"/>
+        <div>
+          <Text variant="caption" className="block mb-0.5">Total {up?'Gain':'Loss'} ({dateRange})</Text>
+          <div className={`text-xl font-semibold tabular-nums ${up?'text-emerald-600':'text-red-500'}`}>
+            {up?'+':'-'}{fmt(gainVal)}
+            <span className="text-sm font-medium ml-1.5 opacity-80">{up?'+':''}{periodMeta.change}%</span>
+          </div>
+        </div>
+        <div className="h-10 w-px bg-border hidden sm:block"/>
+        <div>
+          <Text variant="caption" className="block mb-0.5">Unrealized P/L</Text>
+          <div className={`text-base font-semibold tabular-nums ${periodMeta.unrealizedPnl>=0?'text-emerald-600':'text-red-500'}`}>
+            {periodMeta.unrealizedPnl>=0?'+':''}{fmt(periodMeta.unrealizedPnl)}
+          </div>
+        </div>
+        <div className="h-10 w-px bg-border hidden sm:block"/>
+        <div>
+          <Text variant="caption" className="block mb-0.5">Realized P/L</Text>
+          <div className={`text-base font-semibold tabular-nums ${periodMeta.realizedPnl>=0?'text-emerald-600':'text-red-500'}`}>
+            {periodMeta.realizedPnl>=0?'+':''}{fmt(periodMeta.realizedPnl)}
+          </div>
+        </div>
+        <div className="h-10 w-px bg-border hidden sm:block"/>
+        <div>
+          <Text variant="caption" className="block mb-0.5">Dividends / Income</Text>
+          <div className="text-base font-semibold text-slate-700 tabular-nums">+{fmt(periodMeta.dividends)}</div>
+        </div>
+        <div className="ml-auto flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-1.5">
+          <LiveDot color="#198038"/>
+          <Text variant="caption" className="text-emerald-700 font-semibold">Live prices</Text>
+        </div>
+      </div>
+
+      {/* Sparkline grid */}
+      <div className="grid grid-cols-5 gap-4">
+        {INV_ALL_CLASSES.map((cls,i)=>{
+          const alloc=allocation.find(a=>a.label===cls)||{amount:0,value:0};
+          return <SparklineCard key={cls} assetClass={cls} alloc={alloc} i={i}/>;
+        })}
+      </div>
+
+      {/* Donut + Holdings */}
+      <div className="grid grid-cols-5 gap-4" style={{minHeight:'380px'}}>
+        <div className="col-span-2">
+          <InvAllocationDonut allocation={allocation} selectedClass={selectedClass} onSelect={setSelectedClass}/>
+        </div>
+        <div className="col-span-3">
+          <HoldingsTable selectedClass={selectedClass}/>
+        </div>
+      </div>
+
+    </div>
+  );
+}
+
+// ════════════════════════════════════════════════════════════════
+//  ░░ SETTINGS PAGE
+// ════════════════════════════════════════════════════════════════
+
+// ── Molecule: SettingsSection ────────────────────────────────────
+function SettingsSection({title,desc,children}){
+  return(
+    <div className="border-b border-border pb-7 mb-7 last:border-0 last:mb-0 last:pb-0">
+      <div className="mb-4">
+        <Text variant="heading" className="block text-base">{title}</Text>
+        {desc&&<Text variant="caption" className="block mt-0.5">{desc}</Text>}
+      </div>
+      <div className="space-y-3">{children}</div>
+    </div>
+  );
+}
+
+// ── Molecule: SettingsField ───────────────────────────────────────
+function SettingsField({label,hint,children}){
+  return(
+    <div className="flex items-start justify-between gap-6 py-1">
+      <div className="min-w-[180px]">
+        <Text variant="body" className="block font-medium text-slate-700">{label}</Text>
+        {hint&&<Text variant="caption" className="block mt-0.5">{hint}</Text>}
+      </div>
+      <div className="flex-1 max-w-xs">{children}</div>
+    </div>
+  );
+}
+
+// ── Molecule: SettingsInput ───────────────────────────────────────
+function SettingsInput({value,placeholder=''}){
+  const[v,setV]=useState(value||'');
+  return(
+    <input value={v} onChange={e=>setV(e.target.value)} placeholder={placeholder}
+      className="w-full px-3 py-2 text-sm border border-border rounded-lg outline-none focus:border-carbon focus:ring-2 focus:ring-carbon/10 bg-white text-slate-700 transition-all"/>
+  );
+}
+
+// ── Molecule: SettingsSelect ─────────────────────────────────────
+function SettingsSelect({options,value}){
+  const[v,setV]=useState(value||options[0]);
+  return(
+    <select value={v} onChange={e=>setV(e.target.value)}
+      className="w-full px-3 py-2 text-sm border border-border rounded-lg outline-none focus:border-carbon focus:ring-2 focus:ring-carbon/10 bg-white text-slate-700 transition-all appearance-none">
+      {options.map(o=><option key={o} value={o}>{o}</option>)}
+    </select>
+  );
+}
+
+// ── Molecule: IntegrationCard ─────────────────────────────────────
+function IntegrationCard({icon,name,desc,connected,iconBg,iconColor}){
+  const[conn,setConn]=useState(connected);
+  return(
+    <div className="flex items-center justify-between p-4 border border-border rounded-xl hover:bg-slate-50/60 transition-colors">
+      <div className="flex items-center gap-3">
+        <IconBox icon={icon} bg={iconBg||'#e8e8e8'} color={iconColor||'#64748B'} size="sm"/>
+        <div>
+          <Text variant="body" className="block font-medium">{name}</Text>
+          <Text variant="caption" className="block">{desc}</Text>
+        </div>
+      </div>
+      <div className="flex items-center gap-3">
+        {conn&&<Badge color="green">Connected</Badge>}
+        <Button variant={conn?'danger-ghost':'secondary'} size="xs" onClick={()=>setConn(c=>!c)}>
+          {conn?'Disconnect':'Connect'}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// ── Molecule: ApiKeyRow ───────────────────────────────────────────
+function ApiKeyRow({name,key,created,lastUsed}){
+  const[show,setShow]=useState(false);
+  const masked=key.slice(0,8)+'•'.repeat(20)+key.slice(-4);
+  return(
+    <div className="flex items-center justify-between p-3 border border-border rounded-xl hover:bg-slate-50 transition-colors">
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2">
+          <Text variant="body" className="font-medium">{name}</Text>
+          <Badge color="slate" style={{fontSize:'10px'}}>Live</Badge>
+        </div>
+        <Text variant="caption" className="block mt-0.5 font-mono">{show?key:masked}</Text>
+        <Text variant="caption" className="block">Created {created} · Last used {lastUsed}</Text>
+      </div>
+      <div className="flex items-center gap-1.5 ml-3">
+        <Button variant="icon" size="icon-xs" title={show?'Hide':'Show'} onClick={()=>setShow(s=>!s)}>
+          <Icon name={show?'EyeOff':'Eye'} size={13}/>
+        </Button>
+        <Button variant="icon" size="icon-xs" title="Copy">
+          <Icon name="Copy" size={13}/>
+        </Button>
+        <Button variant="danger-ghost" size="icon-xs" title="Revoke">
+          <Icon name="Trash2" size={13}/>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// ── Molecule: TeamMemberRow ────────────────────────────────────────
+function TeamMemberRow({name,email,role,avatar,status}){
+  const roleColors={Owner:'carbon',Admin:'amber',Member:'slate',Viewer:'slate'};
+  return(
+    <div className="flex items-center justify-between py-3 border-b border-border/60 last:border-0">
+      <div className="flex items-center gap-3">
+        <Avatar initials={name.split(' ').map(w=>w[0]).join('').slice(0,2)} size="sm"/>
+        <div>
+          <div className="flex items-center gap-2">
+            <Text variant="body" className="font-medium">{name}</Text>
+            {status==='pending'&&<Badge color="amber" style={{fontSize:'10px'}}>Pending</Badge>}
+          </div>
+          <Text variant="caption" className="block">{email}</Text>
+        </div>
+      </div>
+      <div className="flex items-center gap-3">
+        <Badge color={roleColors[role]||'slate'}>{role}</Badge>
+        <Button variant="icon" size="icon-xs"><Icon name="MoreHorizontal" size={13}/></Button>
+      </div>
+    </div>
+  );
+}
+
+// ── Organism: SettingsPage ────────────────────────────────────────
+const SETTINGS_SECTIONS=[
+  {id:'profile',       label:'Profile',        icon:'User'},
+  {id:'workspace',     label:'Workspace',      icon:'Building2'},
+  {id:'notifications', label:'Notifications',  icon:'Bell'},
+  {id:'integrations',  label:'Integrations',   icon:'Plug'},
+  {id:'api',           label:'API & Keys',     icon:'Key'},
+  {id:'billing',       label:'Billing',        icon:'CreditCard'},
+  {id:'security',      label:'Security',       icon:'Shield'},
+];
+
+function SettingsPage(){
+  const[section,setSection]=useState('profile');
+  const vis=useMounted(80);
+  const active=SETTINGS_SECTIONS.find(s=>s.id===section)||SETTINGS_SECTIONS[0];
+  return(
+    <div className="p-6 fade-up" style={{opacity:vis?1:0,transform:vis?'none':'translateY(14px)'}}>
+
+      {/* Page header */}
+      <div className="flex items-center gap-2.5 mb-6">
+        <Text variant="heading" className="text-lg font-semibold text-slate-800 block">Settings</Text>
+        <Badge color="slate">System</Badge>
+      </div>
+
+      <div className="flex gap-6" style={{minHeight:'600px'}}>
+
+        {/* Left nav */}
+        <aside className="w-48 shrink-0">
+          <nav className="space-y-0.5">
+            {SETTINGS_SECTIONS.map(s=>(
+              <button key={s.id} onClick={()=>setSection(s.id)}
+                className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition-all btn text-left
+                  ${section===s.id?'bg-carbon-light text-carbon':'text-slate-600 hover:bg-slate-100 hover:text-slate-800'}`}>
+                <Icon name={s.icon} size={15}
+                  className={section===s.id?'text-carbon':'text-slate-400'}/>
+                {s.label}
+              </button>
+            ))}
+          </nav>
+        </aside>
+
+        {/* Content panel */}
+        <div className="flex-1 bg-white border border-border rounded-xl p-7 min-w-0">
+
+          {/* ── Profile ─────────────────────────────────────────── */}
+          {section==='profile'&&<div className="tab-anim space-y-0">
+            <SettingsSection title="Public Profile" desc="This information is displayed to your team.">
+              <div className="flex items-center gap-4 mb-2">
+                <Avatar src="uploads/oleh_kostiakov_photo-d80e5518.png" size="lg"/>
+                <div className="flex items-center gap-2">
+                  <Button variant="secondary" size="sm"><Icon name="Upload" size={12} className="mr-1.5"/>Upload photo</Button>
+                  <Button variant="ghost" size="sm">Remove</Button>
+                </div>
+              </div>
+              <SettingsField label="Full Name" hint="Your display name across the platform">
+                <SettingsInput value="Oleh Kostiakov"/>
+              </SettingsField>
+              <SettingsField label="Job Title" hint="Shown in reports and notifications">
+                <SettingsInput value="Chief Financial Officer"/>
+              </SettingsField>
+              <SettingsField label="Email" hint="Used for login and notifications">
+                <SettingsInput value="oleh@ledgerly.finance"/>
+              </SettingsField>
+              <SettingsField label="Phone" hint="Optional · for 2FA and alerts">
+                <SettingsInput value="+1 (415) 555-0194"/>
+              </SettingsField>
+            </SettingsSection>
+            <SettingsSection title="Preferences" desc="Customize how the dashboard looks and feels.">
+              <SettingsField label="Currency" hint="Default display currency">
+                <SettingsSelect options={['USD — US Dollar','EUR — Euro','GBP — British Pound','CHF — Swiss Franc']} value="USD — US Dollar"/>
+              </SettingsField>
+              <SettingsField label="Date Format">
+                <SettingsSelect options={['MMM D, YYYY','DD/MM/YYYY','YYYY-MM-DD']} value="MMM D, YYYY"/>
+              </SettingsField>
+              <SettingsField label="Timezone">
+                <SettingsSelect options={['UTC-8 Pacific Time','UTC-5 Eastern Time','UTC+0 Greenwich','UTC+1 Central Europe']} value="UTC-8 Pacific Time"/>
+              </SettingsField>
+              <SettingsField label="Default Period" hint="Period selector default on login">
+                <SettingsSelect options={['Last 7 days','Last 30 days','Last 90 days','This Year']} value="Last 30 days"/>
+              </SettingsField>
+            </SettingsSection>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="secondary" size="md">Cancel</Button>
+              <Button variant="primary" size="md">Save Profile</Button>
+            </div>
+          </div>}
+
+          {/* ── Workspace ───────────────────────────────────────── */}
+          {section==='workspace'&&<div className="tab-anim space-y-0">
+            <SettingsSection title="Organization Details">
+              <SettingsField label="Workspace Name">
+                <SettingsInput value="Ledgerly Inc."/>
+              </SettingsField>
+              <SettingsField label="Industry">
+                <SettingsSelect options={['FinTech','SaaS','E-Commerce','Healthcare','Manufacturing','Other']} value="FinTech"/>
+              </SettingsField>
+              <SettingsField label="Company Size">
+                <SettingsSelect options={['1–10','11–50','51–200','201–500','500+']} value="11–50"/>
+              </SettingsField>
+              <SettingsField label="Fiscal Year Start">
+                <SettingsSelect options={['January','April','July','October']} value="January"/>
+              </SettingsField>
+            </SettingsSection>
+            <SettingsSection title="Team Members" desc="Manage access and roles.">
+              <div className="border border-border rounded-xl overflow-hidden">
+                <div className="px-4 pt-3 pb-1">
+                  {[
+                    {name:'Oleh Kostiakov',  email:'oleh@ledgerly.finance',  role:'Owner',  status:'active'},
+                    {name:'Sarah Chen',      email:'sarah@ledgerly.finance', role:'Admin',  status:'active'},
+                    {name:'Marcus Williams', email:'marcus@ledgerly.finance',role:'Member', status:'active'},
+                    {name:'Priya Patel',     email:'priya@ledgerly.finance', role:'Member', status:'active'},
+                    {name:'James Liu',       email:'james@ledgerly.finance', role:'Viewer', status:'pending'},
+                  ].map((m,i)=><TeamMemberRow key={i} {...m}/>)}
+                </div>
+                <div className="px-4 py-3 bg-slate-50 border-t border-border flex items-center justify-between">
+                  <Text variant="caption">12 active · 2 pending invites</Text>
+                  <Button variant="primary" size="xs">
+                    <Icon name="UserPlus" size={12} className="mr-1.5"/>Invite Member
+                  </Button>
+                </div>
+              </div>
+            </SettingsSection>
+            <SettingsSection title="Danger Zone">
+              <div className="p-4 border border-red-100 rounded-xl bg-red-50/40 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <Icon name="Trash2" size={15} className="text-red-400"/>
+                  <div>
+                    <Text variant="body" className="block font-medium text-red-600">Delete Workspace</Text>
+                    <Text variant="caption" className="block text-red-400">All data will be permanently erased. This cannot be undone.</Text>
+                  </div>
+                </div>
+                <Button variant="danger" size="xs">Delete</Button>
+              </div>
+            </SettingsSection>
+          </div>}
+
+          {/* ── Notifications ────────────────────────────────────── */}
+          {section==='notifications'&&<div className="tab-anim space-y-0">
+            <SettingsSection title="Alert Channels" desc="Choose how you want to receive alerts.">
+              <SettingsField label="Email Alerts">
+                <div className="flex items-center gap-2"><Toggle on={true} onChange={()=>{}}/><Text variant="caption">oleh@ledgerly.finance</Text></div>
+              </SettingsField>
+              <SettingsField label="Slack Notifications">
+                <div className="flex items-center gap-2"><Toggle on={false} onChange={()=>{}}/><Text variant="caption">Connect Slack first</Text></div>
+              </SettingsField>
+              <SettingsField label="SMS Alerts" hint="Critical alerts only">
+                <div className="flex items-center gap-2"><Toggle on={true} onChange={()=>{}}/><Text variant="caption">+1 (415) 555-0194</Text></div>
+              </SettingsField>
+            </SettingsSection>
+            <SettingsSection title="Alert Rules" desc="Configure which events trigger notifications.">
+              {[
+                {icon:'TrendingDown',   label:'Burn Rate Alerts',      sub:'Notify when burn exceeds budget by 10%',  on:true},
+                {icon:'DollarSign',     label:'Large Transactions',    sub:'Alerts for transactions over $50,000',    on:true},
+                {icon:'BarChart3',      label:'Weekly Cash Flow',      sub:'Every Monday at 8:00 AM',                 on:false},
+                {icon:'AlertTriangle',  label:'Liquidity Warnings',    sub:'When liquidity drops below $200K',        on:true},
+                {icon:'TrendingUp',     label:'Portfolio Alerts',      sub:'When any position moves ±5% in a day',   on:true},
+                {icon:'FileBarChart',   label:'Monthly Report Ready',  sub:'Auto-generated CFO report',               on:false},
+                {icon:'Bell',           label:'Team Activity',         sub:'New comments and mentions',               on:false},
+              ].map((item,i)=><NotifSettingRow key={i} item={item}/>)}
+            </SettingsSection>
+            <SettingsSection title="Digest">
+              <SettingsField label="Daily Summary" hint="Morning briefing email">
+                <SettingsSelect options={['Disabled','6:00 AM','7:00 AM','8:00 AM','9:00 AM']} value="8:00 AM"/>
+              </SettingsField>
+              <SettingsField label="Weekly Report" hint="Sent every Monday">
+                <div className="flex items-center gap-2"><Toggle on={true} onChange={()=>{}}/></div>
+              </SettingsField>
+            </SettingsSection>
+          </div>}
+
+          {/* ── Integrations ─────────────────────────────────────── */}
+          {section==='integrations'&&<div className="tab-anim space-y-0">
+            <SettingsSection title="Banking & Finance" desc="Connect bank accounts and financial data sources.">
+              <IntegrationCard icon="Landmark"     name="Plaid"            desc="Real-time bank account sync"           connected={true}  iconBg="#edf5ff" iconColor="#0f62fe"/>
+              <IntegrationCard icon="CreditCard"   name="Stripe"           desc="Revenue and payment data"              connected={true}  iconBg="#ECFDF5" iconColor="#198038"/>
+              <IntegrationCard icon="DollarSign"   name="Brex"             desc="Corporate card and spend management"   connected={true}  iconBg="#FFF1F2" iconColor="#da1e28"/>
+              <IntegrationCard icon="TrendingUp"   name="Fidelity"         desc="Brokerage and investment accounts"     connected={false} iconBg="#EFF6FF" iconColor="#3B82F6"/>
+            </SettingsSection>
+            <SettingsSection title="Productivity" desc="Sync with your workflow tools.">
+              <IntegrationCard icon="MessageSquare" name="Slack"           desc="Alerts and digest in Slack channels"    connected={false} iconBg="#FFFBEB" iconColor="#f1c21b"/>
+              <IntegrationCard icon="FileBarChart"  name="Google Sheets"   desc="Export reports directly to Sheets"     connected={false} iconBg="#ECFDF5" iconColor="#198038"/>
+              <IntegrationCard icon="Calendar"      name="Google Calendar" desc="Fiscal deadlines and report schedules" connected={true}  iconBg="#edf5ff" iconColor="#0f62fe"/>
+              <IntegrationCard icon="FileText"      name="QuickBooks"      desc="Sync GL, invoices and payroll"         connected={false} iconBg="#FFFBEB" iconColor="#f1c21b"/>
+            </SettingsSection>
+          </div>}
+
+          {/* ── API & Keys ────────────────────────────────────────── */}
+          {section==='api'&&<div className="tab-anim space-y-0">
+            <SettingsSection title="API Keys" desc="Programmatic access to your Ledgerly data.">
+              <ApiKeyRow name="Production Key"   key="sk_live_••••••••••••••••••••••••••••••••" created="Jan 12, 2026" lastUsed="2m ago"/>
+              <ApiKeyRow name="Staging Key"      key="sk_test_••••••••••••••••••••••••••••••••" created="Mar 3, 2026"  lastUsed="4h ago"/>
+              <ApiKeyRow name="Read-only Export" key="sk_ro_••••••••••••••••••••••••••••••••••" created="Apr 1, 2026"  lastUsed="Yesterday"/>
+              <div className="pt-1">
+                <Button variant="secondary" size="sm">
+                  <Icon name="Plus" size={13} className="mr-1.5"/>Generate new key
+                </Button>
+              </div>
+            </SettingsSection>
+            <SettingsSection title="Webhooks" desc="Push events to your endpoints in real time.">
+              <div className="p-4 border border-border rounded-xl space-y-3">
+                <SettingsField label="Endpoint URL">
+                  <SettingsInput value="https://api.yourapp.com/hooks/ledgerly" placeholder="https://…"/>
+                </SettingsField>
+                <SettingsField label="Events" hint="Choose which events to forward">
+                  <div className="flex flex-wrap gap-1.5 mt-1">
+                    {['transaction.created','account.synced','alert.triggered','report.ready'].map(e=>(
+                      <Badge key={e} color="carbon" style={{fontSize:'11px',cursor:'pointer'}}>{e}</Badge>
+                    ))}
+                  </div>
+                </SettingsField>
+                <div className="flex items-center justify-between pt-1">
+                  <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-emerald-500"/><Text variant="caption" className="text-emerald-600 font-medium">Webhook active</Text></div>
+                  <Button variant="secondary" size="xs">Test endpoint</Button>
+                </div>
+              </div>
+            </SettingsSection>
+          </div>}
+
+          {/* ── Billing ───────────────────────────────────────────── */}
+          {section==='billing'&&<div className="tab-anim space-y-0">
+            <SettingsSection title="Current Plan">
+              <div className="p-5 border border-carbon/30 rounded-xl bg-carbon-light/40 flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <IconBox icon="Zap" bg="#0f62fe" color="#fff"/>
+                  <div>
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <Text variant="body" className="font-bold text-slate-800">Pro Plan</Text>
+                      <Badge color="white">Active</Badge>
+                    </div>
+                    <Text variant="caption" className="block">$299 / month · Billed annually · Next renewal Jun 1, 2026</Text>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="ghost" size="sm">View invoices</Button>
+                  <Button variant="secondary" size="sm">Upgrade to Enterprise</Button>
+                </div>
+              </div>
+            </SettingsSection>
+            <SettingsSection title="Usage This Month" desc="Limits reset on the 1st of each month.">
+              <BillingUsageRow label="API Calls"     used={82340} limit={100000}/>
+              <BillingUsageRow label="Data Exports"  used={14}    limit={50}/>
+              <BillingUsageRow label="Team Seats"    used={12}    limit={20}/>
+              <BillingUsageRow label="Alerts Sent"   used={348}   limit={1000}/>
+            </SettingsSection>
+            <SettingsSection title="Payment Method">
+              <MenuRow icon="CreditCard" label="Visa ending in 4242" sub="Expires 08 / 27" action="Update" iconBg="#edf5ff" iconColor="#0f62fe"/>
+              <MenuRow icon="FileText"   label="Billing Email"       sub="billing@ledgerly.finance" action="Edit"/>
+            </SettingsSection>
+            <SettingsSection title="Danger Zone">
+              <div className="p-4 border border-red-100 rounded-xl bg-red-50/40 flex items-center justify-between">
+                <div>
+                  <Text variant="body" className="block font-medium text-red-600">Cancel Subscription</Text>
+                  <Text variant="caption" className="block text-red-400">Your account will downgrade to Free at period end.</Text>
+                </div>
+                <Button variant="danger" size="xs">Cancel Plan</Button>
+              </div>
+            </SettingsSection>
+          </div>}
+
+          {/* ── Security ──────────────────────────────────────────── */}
+          {section==='security'&&<div className="tab-anim space-y-0">
+            <SettingsSection title="Authentication" desc="Control how you and your team sign in.">
+              <SettingsField label="Password" hint="Last changed 3 months ago">
+                <Button variant="secondary" size="sm">Change password</Button>
+              </SettingsField>
+              <SettingsField label="Two-Factor Auth" hint="TOTP authenticator app">
+                <div className="flex items-center gap-3">
+                  <Badge color="green">Enabled</Badge>
+                  <Button variant="ghost" size="xs">Reconfigure</Button>
+                </div>
+              </SettingsField>
+              <SettingsField label="SSO / SAML" hint="For enterprise single sign-on">
+                <div className="flex items-center gap-2"><Toggle on={false} onChange={()=>{}}/><Text variant="caption">Upgrade to Enterprise</Text></div>
+              </SettingsField>
+            </SettingsSection>
+            <SettingsSection title="Session Management">
+              <div className="border border-border rounded-xl overflow-hidden">
+                {[
+                  {device:'Chrome on macOS',    location:'San Francisco, CA',ip:'73.162.x.x',last:'Active now', current:true},
+                  {device:'Safari on iPhone 15',location:'San Francisco, CA',ip:'73.162.x.x',last:'2h ago',     current:false},
+                  {device:'Chrome on Windows',  location:'New York, NY',     ip:'104.28.x.x',last:'3 days ago', current:false},
+                ].map((s,i)=>(
+                  <div key={i} className="flex items-center justify-between px-4 py-3 border-b border-border/60 last:border-0">
+                    <div className="flex items-center gap-3">
+                      <Icon name="Monitor" size={15} className="text-slate-400"/>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <Text variant="body" className="font-medium text-sm">{s.device}</Text>
+                          {s.current&&<Badge color="green" style={{fontSize:'10px'}}>Current</Badge>}
+                        </div>
+                        <Text variant="caption" className="block">{s.location} · {s.ip} · {s.last}</Text>
+                      </div>
+                    </div>
+                    {!s.current&&<Button variant="danger-ghost" size="xs">Revoke</Button>}
+                  </div>
+                ))}
+              </div>
+              <div className="flex justify-end pt-1">
+                <Button variant="danger" size="xs">Revoke all other sessions</Button>
+              </div>
+            </SettingsSection>
+            <SettingsSection title="Audit Log">
+              <div className="border border-border rounded-xl overflow-hidden">
+                {[
+                  {action:'Login',             user:'Oleh Kostiakov', time:'Just now',    ip:'73.162.x.x'},
+                  {action:'Export CSV',         user:'Oleh Kostiakov', time:'2h ago',     ip:'73.162.x.x'},
+                  {action:'API key created',    user:'Oleh Kostiakov', time:'4 days ago', ip:'73.162.x.x'},
+                  {action:'Member invited',     user:'Sarah Chen',     time:'Apr 18',     ip:'104.21.x.x'},
+                  {action:'Billing updated',    user:'Oleh Kostiakov', time:'Apr 15',     ip:'73.162.x.x'},
+                ].map((e,i)=>(
+                  <div key={i} className="flex items-center justify-between px-4 py-2.5 border-b border-border/60 last:border-0 hover:bg-slate-50/60 transition-colors">
+                    <div className="flex items-center gap-3">
+                      <div className="w-1.5 h-1.5 rounded-full bg-carbon shrink-0"/>
+                      <Text variant="body" className="font-medium text-sm">{e.action}</Text>
+                    </div>
+                    <div className="flex items-center gap-6">
+                      <Text variant="caption">{e.user}</Text>
+                      <Text variant="caption" className="w-20 text-right">{e.time}</Text>
+                      <Text variant="caption" className="font-mono w-24 text-right">{e.ip}</Text>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="flex justify-end pt-1">
+                <Button variant="ghost" size="xs"><Icon name="Download" size={12} className="mr-1"/>Export full log</Button>
+              </div>
+            </SettingsSection>
+          </div>}
+
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ════════════════════════════════════════════════════════════════
+//  ░░ REPORTS PAGE
+// ════════════════════════════════════════════════════════════════
+
+const RPT_TYPES=[
+  {id:'pl',      label:'Profit & Loss',    icon:'TrendingUp',   iconBg:'#ECFDF5',iconColor:'#198038',desc:'Income, COGS, operating expenses, EBITDA'},
+  {id:'balance', label:'Balance Sheet',    icon:'Scale',        iconBg:'#edf5ff',iconColor:'#0f62fe',desc:'Assets, liabilities, and equity snapshot'},
+  {id:'cashflow',label:'Cash Flow',        icon:'ArrowLeftRight',iconBg:'#ECFEFF',iconColor:'#0072c3',desc:'Operating, investing, and financing activities'},
+  {id:'tax',     label:'Tax Summary',      icon:'FileCheck',    iconBg:'#FFFBEB',iconColor:'#f1c21b',desc:'Taxable income, deductions, and estimates'},
+  {id:'budget',  label:'Budget vs Actuals',icon:'BarChart2',    iconBg:'#F5F3FF',iconColor:'#8B5CF6',desc:'Variance analysis across all cost centres'},
+  {id:'ar',      label:'AR / AP Aging',    icon:'Clock',        iconBg:'#FFF1F2',iconColor:'#da1e28',desc:'Outstanding receivables and payables by age'},
+];
+
+const RPT_FORMATS=[
+  {id:'pdf',  label:'PDF',  icon:'FileText',  sub:'Print-ready, signed letterhead'},
+  {id:'xlsx', label:'XLSX', icon:'Sheet',     sub:'Excel workbook, multi-tab'},
+  {id:'csv',  label:'CSV',  icon:'FileCode',  sub:'Raw data, comma-separated'},
+];
+
+const RPT_ARCHIVE=[
+  {id:1,  name:'P&L – Q1 2026',            type:'pl',      fmt:'pdf',  period:'Jan–Mar 2026',  size:'218 KB', created:'Apr 1, 2026',  createdBy:'Oleh Kostiakov', status:'ready'},
+  {id:2,  name:'Balance Sheet – Mar 2026', type:'balance', fmt:'xlsx', period:'Mar 31, 2026',  size:'94 KB',  created:'Apr 1, 2026',  createdBy:'Sarah Chen',     status:'ready'},
+  {id:3,  name:'Cash Flow – Q1 2026',      type:'cashflow',fmt:'pdf',  period:'Jan–Mar 2026',  size:'184 KB', created:'Mar 31, 2026', createdBy:'Oleh Kostiakov', status:'ready'},
+  {id:4,  name:'Tax Summary – FY 2025',    type:'tax',     fmt:'pdf',  period:'FY 2025',        size:'312 KB', created:'Mar 15, 2026', createdBy:'Oleh Kostiakov', status:'ready'},
+  {id:5,  name:'Budget vs Actuals – Feb',  type:'budget',  fmt:'xlsx', period:'Feb 2026',       size:'76 KB',  created:'Mar 3, 2026',  createdBy:'Sarah Chen',     status:'ready'},
+  {id:6,  name:'AR/AP Aging – Feb 2026',   type:'ar',      fmt:'csv',  period:'Feb 2026',       size:'41 KB',  created:'Mar 2, 2026',  createdBy:'Marcus Williams',status:'ready'},
+  {id:7,  name:'P&L – Q4 2025',            type:'pl',      fmt:'pdf',  period:'Oct–Dec 2025',   size:'228 KB', created:'Jan 3, 2026',  createdBy:'Oleh Kostiakov', status:'ready'},
+  {id:8,  name:'Balance Sheet – Dec 2025', type:'balance', fmt:'xlsx', period:'Dec 31, 2025',   size:'88 KB',  created:'Jan 3, 2026',  createdBy:'Sarah Chen',     status:'ready'},
+];
+
+// Preview mock data keyed by report type
+const RPT_PREVIEW_DATA={
+  pl:{
+    title:'Profit & Loss Statement',
+    subtitle:'Ledgerly Inc. — Period: {period}',
+    sections:[
+      {heading:'Revenue',rows:[
+        {label:'Product Revenue',    cols:['3,280,000','2,950,000','2,800,000']},
+        {label:'Services Revenue',   cols:['480,000',  '410,000',  '380,000']},
+        {label:'Other Income',       cols:['42,000',   '38,000',   '31,000']},
+      ],totals:{label:'Total Revenue',cols:['3,802,000','3,398,000','3,211,000'],bold:true,border:true}},
+      {heading:'Cost of Goods Sold',rows:[
+        {label:'Direct Costs',       cols:['820,000',  '740,000',  '710,000']},
+        {label:'Infrastructure',     cols:['73,680',   '68,200',   '65,000']},
+      ],totals:{label:'Gross Profit',cols:['2,908,320','2,589,800','2,436,000'],bold:true,positive:true,border:true}},
+      {heading:'Operating Expenses',rows:[
+        {label:'Payroll & Benefits', cols:['356,800',  '342,100',  '338,400']},
+        {label:'Sales & Marketing',  cols:['88,400',   '82,000',   '79,500']},
+        {label:'SaaS & Tools',       cols:['39,600',   '38,200',   '37,800']},
+        {label:'Facilities',         cols:['28,000',   '28,000',   '28,000']},
+        {label:'G&A',                cols:['21,200',   '19,800',   '18,400']},
+      ],totals:{label:'Total OpEx',  cols:['534,000',  '510,100',  '502,100'],bold:true,border:true}},
+      {heading:null,rows:[],totals:{label:'EBITDA',   cols:['2,374,320','2,079,700','1,933,900'],bold:true,positive:true,large:true,border:true}},
+    ],
+    cols:['Apr 2026','Mar 2026','Feb 2026'],
+  },
+  balance:{
+    title:'Balance Sheet',
+    subtitle:'Ledgerly Inc. — As of {period}',
+    sections:[
+      {heading:'Current Assets',rows:[
+        {label:'Cash & Equivalents', cols:['489,200',  '']},
+        {label:'Accounts Receivable',cols:['312,400',  '']},
+        {label:'Short-term Investments',cols:['450,900','']},
+        {label:'Prepaid Expenses',   cols:['28,400',   '']},
+      ],totals:{label:'Total Current Assets',cols:['1,280,900',''],bold:true,border:true}},
+      {heading:'Non-Current Assets',rows:[
+        {label:'Public Equities',    cols:['1,195,864','']},
+        {label:'Real Estate',        cols:['313,230',  '']},
+        {label:'Fixed Assets (net)', cols:['84,200',   '']},
+      ],totals:{label:'Total Assets',cols:['2,874,194',''],bold:true,positive:true,border:true}},
+      {heading:'Current Liabilities',rows:[
+        {label:'Accounts Payable',   cols:['42,100',   '']},
+        {label:'Accrued Expenses',   cols:['18,640',   '']},
+        {label:'Deferred Revenue',   cols:['124,200',  '']},
+      ],totals:{label:'Total Liabilities',cols:['184,940',''],bold:true,negative:true,border:true}},
+      {heading:null,rows:[],totals:{label:"Total Equity",cols:['2,689,254',''],bold:true,large:true,border:true}},
+    ],
+    cols:['Apr 22, 2026',''],
+  },
+  cashflow:{
+    title:'Cash Flow Statement',
+    subtitle:'Ledgerly Inc. — Period: {period}',
+    sections:[
+      {heading:'Operating Activities',rows:[
+        {label:'Net Income',         cols:['2,374,320','']},
+        {label:'D&A Add-back',       cols:['14,200',   '']},
+        {label:'Δ Accounts Receivable',cols:['-42,100','']},
+        {label:'Δ Accounts Payable', cols:['8,200',    '']},
+      ],totals:{label:'Net Operating CF',cols:['2,354,620',''],bold:true,positive:true,border:true}},
+      {heading:'Investing Activities',rows:[
+        {label:'Equipment Purchases',cols:['-12,800',  '']},
+        {label:'Investment Purchases',cols:['-84,200', '']},
+      ],totals:{label:'Net Investing CF', cols:['-97,000',''],bold:true,negative:true,border:true}},
+      {heading:'Financing Activities',rows:[
+        {label:'Investor Inflow',    cols:['500,000',  '']},
+        {label:'Loan Repayments',    cols:['-48,000',  '']},
+      ],totals:{label:'Net Financing CF', cols:['452,000',''],bold:true,positive:true,border:true}},
+      {heading:null,rows:[],totals:{label:'Net Cash Change',cols:['2,709,620',''],bold:true,large:true,border:true}},
+    ],
+    cols:['Apr 2026',''],
+  },
+  tax:{
+    title:'Tax Summary',
+    subtitle:'Ledgerly Inc. — FY {period}',
+    sections:[
+      {heading:'Income',rows:[
+        {label:'Total Revenue',      cols:['12,840,000','']},
+        {label:'COGS',               cols:['-2,980,000','']},
+        {label:'Gross Profit',       cols:['9,860,000', '']},
+        {label:'Total Deductions',   cols:['-2,142,000','']},
+      ],totals:{label:'Taxable Income',cols:['7,718,000',''],bold:true,border:true}},
+      {heading:'Estimated Taxes',rows:[
+        {label:'Federal (21%)',      cols:['1,620,780', '']},
+        {label:'State (8.84%)',      cols:['682,171',   '']},
+      ],totals:{label:'Total Est. Tax', cols:['2,302,951',''],bold:true,negative:true,large:true,border:true}},
+    ],
+    cols:['FY 2025',''],
+  },
+  budget:{
+    title:'Budget vs Actuals',
+    subtitle:'Ledgerly Inc. — Period: {period}',
+    sections:[
+      {heading:'Revenue',rows:[
+        {label:'Product Revenue',    cols:['3,280,000','3,200,000','+80,000','+2.5%']},
+        {label:'Services Revenue',   cols:['480,000',  '500,000', '-20,000','-4.0%']},
+      ],totals:{label:'Total Revenue',cols:['3,760,000','3,700,000','+60,000','+1.6%'],bold:true,border:true}},
+      {heading:'Operating Expenses',rows:[
+        {label:'Payroll',            cols:['356,800','360,000','+3,200','+0.9%']},
+        {label:'Marketing',          cols:['88,400', '85,000', '-3,400','-4.0%']},
+        {label:'Infrastructure',     cols:['73,680', '78,000', '+4,320','+5.5%']},
+        {label:'SaaS Tools',         cols:['39,600', '42,000', '+2,400','+5.7%']},
+      ],totals:{label:'Total OpEx',  cols:['558,480','565,000','+6,520','+1.2%'],bold:true,border:true}},
+    ],
+    cols:['Actuals','Budget','Variance','Var %'],
+  },
+  ar:{
+    title:'AR / AP Aging Report',
+    subtitle:'Ledgerly Inc. — As of {period}',
+    sections:[
+      {heading:'Accounts Receivable',rows:[
+        {label:'Stripe Payouts',     cols:['142,800','0',      '0',     '0']},
+        {label:'Acme Corp',          cols:['0',      '48,200', '0',     '0']},
+        {label:'TechFlow Inc.',      cols:['0',      '0',      '22,400','0']},
+        {label:'Vertex Labs',        cols:['0',      '0',      '0',     '18,100']},
+      ],totals:{label:'AR Total',    cols:['142,800','48,200', '22,400','18,100'],bold:true,border:true}},
+      {heading:'Accounts Payable',rows:[
+        {label:'AWS',                cols:['18,420','0',       '0',     '0']},
+        {label:'Salesforce',         cols:['8,940', '0',       '0',     '0']},
+        {label:'Office Lease',       cols:['0',     '28,000',  '0',     '0']},
+      ],totals:{label:'AP Total',    cols:['27,360','28,000',  '0',     '0'],bold:true,negative:true,border:true}},
+    ],
+    cols:['0–30 days','31–60 days','61–90 days','90+ days'],
+  },
+};
+
+const FMT_ICONS={pdf:'FileText',xlsx:'Table',csv:'FileCode'};
+const FMT_COLORS={pdf:'#da1e28',xlsx:'#198038',csv:'#0072c3'};
+const FMT_BG   ={pdf:'#FFF1F2',xlsx:'#ECFDF5',csv:'#ECFEFF'};
+const TYPE_META=Object.fromEntries(RPT_TYPES.map(t=>[t.id,t]));
+
+// ── Molecule: ReportTypeCard ─────────────────────────────────────
+function ReportTypeCard({type,selected,onSelect}){
+  return(
+    <button onClick={()=>onSelect(type.id)}
+      className={`w-full flex items-start gap-3 p-3.5 border rounded-xl text-left transition-all btn
+        ${selected?'border-carbon bg-carbon-light/50 shadow-sm':'border-border hover:bg-slate-50'}`}>
+      <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5"
+        style={{background:selected?type.iconBg:type.iconBg,color:type.iconColor}}>
+        <Icon name={type.icon} size={15}/>
+      </div>
+      <div className="min-w-0">
+        <div className={`text-sm font-semibold leading-tight ${selected?'text-carbon':'text-slate-700'}`}>{type.label}</div>
+        <div className="text-xs text-slate-400 mt-0.5 leading-snug">{type.desc}</div>
+      </div>
+      {selected&&<div className="ml-auto shrink-0 mt-0.5"><div className="w-4 h-4 rounded-full bg-carbon flex items-center justify-center"><Icon name="Check" size={10} className="text-white"/></div></div>}
+    </button>
+  );
+}
+
+// ── Molecule: FormatCard ─────────────────────────────────────────
+function FormatCard({fmt,selected,onSelect}){
+  return(
+    <button onClick={()=>onSelect(fmt.id)}
+      className={`flex-1 flex flex-col items-center gap-1.5 p-3 border rounded-xl transition-all btn
+        ${selected?'border-carbon bg-carbon-light/50':'border-border hover:bg-slate-50'}`}>
+      <div className="w-8 h-8 rounded-lg flex items-center justify-center"
+        style={{background:selected?FMT_BG[fmt.id]:'#e8e8e8',color:selected?FMT_COLORS[fmt.id]:'#64748B'}}>
+        <Icon name={FMT_ICONS[fmt.id]} size={16}/>
+      </div>
+      <div className={`text-sm font-bold ${selected?'text-carbon':'text-slate-600'}`}>{fmt.label}</div>
+      <div className="text-xs text-slate-400 text-center leading-tight">{fmt.sub}</div>
+    </button>
+  );
+}
+
+// ── Molecule: ReportSheetPreview ─────────────────────────────────
+function ReportSheetPreview({typeId,period,format}){
+  const vis=useMounted(120);
+  const data=RPT_PREVIEW_DATA[typeId]||RPT_PREVIEW_DATA.pl;
+  const subtitle=data.subtitle.replace('{period}',period||'Apr 2026');
+  const numCols=data.cols.filter(c=>c!=='').length;
+  const colLabel=(i)=>data.cols[i]||'';
+  const isVariance=typeId==='budget';
+  const varColor=(v)=>v&&v[0]==='-'?'text-red-500':v&&v[0]==='+'?'text-emerald-600':'text-slate-700';
+  return(
+    <div className={`fade-up transition-all duration-300 ${vis?'opacity-100 translate-y-0':'opacity-0 translate-y-4'}`}>
+      {/* Sheet chrome */}
+      <div className="bg-white border border-border rounded-xl overflow-hidden shadow-sm">
+        {/* Sheet header bar */}
+        <div className="flex items-center justify-between px-5 py-3 border-b border-border bg-slate-50/70">
+          <div className="flex items-center gap-2.5">
+            <div className="w-7 h-7 rounded-md flex items-center justify-center shrink-0"
+              style={{background:FMT_BG[format]||'#FFF1F2',color:FMT_COLORS[format]||'#da1e28'}}>
+              <Icon name={FMT_ICONS[format]||'FileText'} size={14}/>
+            </div>
+            <div>
+              <div className="text-sm font-semibold text-slate-800">{data.title}</div>
+              <div className="text-xs text-slate-400">{subtitle}</div>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Badge color="slate" style={{fontSize:'10px'}}>Preview</Badge>
+            <Badge color={format==='pdf'?'red':format==='xlsx'?'green':'carbon'} style={{fontSize:'10px'}}>
+              .{format.toUpperCase()}
+            </Badge>
+          </div>
+        </div>
+
+        {/* Letterhead band */}
+        <div className="px-5 py-4 border-b border-border flex items-center justify-between"
+          style={{background:'linear-gradient(90deg,#0f62fe08 0%,transparent 60%)'}}>
+          <div>
+            <div className="text-base font-bold text-slate-800">Ledgerly Inc.</div>
+            <div className="text-xs text-slate-400">EIN: 47-8821043 · San Francisco, CA 94107</div>
+          </div>
+          <div className="text-right">
+            <div className="text-xs font-semibold text-slate-600">{data.title}</div>
+            <div className="text-xs text-slate-400">Generated {new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</div>
+          </div>
+        </div>
+
+        {/* Table */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-b border-border bg-slate-50/50">
+                <th className="text-left px-5 py-2.5 font-semibold text-slate-500 min-w-[200px]">Description</th>
+                {data.cols.filter(c=>c!=='').map((c,i)=>(
+                  <th key={i} className="text-right px-4 py-2.5 font-semibold text-slate-500 whitespace-nowrap">{c}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {data.sections.map((sec,si)=>(
+                <React.Fragment key={si}>
+                  {sec.heading&&(
+                    <tr><td colSpan={numCols+1} className="px-5 pt-3 pb-1">
+                      <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">{sec.heading}</span>
+                    </td></tr>
+                  )}
+                  {sec.rows.map((row,ri)=>(
+                    <tr key={ri} className="border-b border-border/40 hover:bg-slate-50/60 transition-colors">
+                      <td className="px-5 py-2 pl-8 text-slate-600">{row.label}</td>
+                      {row.cols.filter((_,i)=>i<numCols).map((v,i)=>(
+                        <td key={i} className={`px-4 py-2 text-right tabular-nums font-medium ${isVariance&&i>=2?varColor(v):'text-slate-700'}`}>{v?`$${v}`:''}</td>
+                      ))}
+                    </tr>
+                  ))}
+                  {sec.totals&&(
+                    <tr className={`${sec.totals.border?'border-t-2 border-border':''}${sec.totals.large?' border-b-2 border-b-carbon/30':' border-b border-border/60'}`}>
+                      <td className={`px-5 py-2.5 ${sec.totals.large?'pl-5':'pl-8'} font-bold ${sec.totals.large?'text-slate-800':'text-slate-700'} ${sec.totals.large?'text-sm':''}`}>{sec.totals.label}</td>
+                      {sec.totals.cols.filter((_,i)=>i<numCols).map((v,i)=>(
+                        <td key={i}
+                          className={`px-4 py-2.5 text-right tabular-nums font-bold
+                            ${sec.totals.large?'text-sm':''}
+                            ${isVariance&&i>=2?varColor(v):sec.totals.positive?'text-emerald-600':sec.totals.negative?'text-red-500':'text-slate-800'}`}>
+                          {v?`$${v}`:''}
+                        </td>
+                      ))}
+                    </tr>
+                  )}
+                </React.Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Footer */}
+        <div className="px-5 py-3 border-t border-border bg-slate-50/50 flex items-center justify-between">
+          <Text variant="caption">Prepared by Ledgerly CFO Platform · Confidential</Text>
+          <Text variant="caption">Page 1 of 1</Text>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Molecule: ArchiveRow ─────────────────────────────────────────
+function ArchiveRow({report,onPreview}){
+  const type=TYPE_META[report.type]||RPT_TYPES[0];
+  const fmtColor=FMT_COLORS[report.fmt]||'#6f6f6f';
+  const fmtBg   =FMT_BG[report.fmt]   ||'#e8e8e8';
+  return(
+    <tr className="border-b border-border/50 hover:bg-slate-50/60 transition-colors group">
+      <td className="px-5 py-3.5">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+            style={{background:fmtBg,color:fmtColor}}>
+            <Icon name={FMT_ICONS[report.fmt]||'FileText'} size={15}/>
+          </div>
+          <div>
+            <div className="text-sm font-semibold text-slate-800 leading-tight">{report.name}</div>
+            <div className="text-xs text-slate-400 mt-0.5">{report.period}</div>
+          </div>
+        </div>
+      </td>
+      <td className="px-4 py-3.5">
+        <div className="flex items-center gap-1.5">
+          <div className="w-2 h-2 rounded-full shrink-0" style={{background:type.iconColor}}/>
+          <Text variant="caption" className="font-medium">{type.label}</Text>
+        </div>
+      </td>
+      <td className="px-4 py-3.5">
+        <Badge style={{background:fmtBg,color:fmtColor,fontSize:'11px',fontWeight:600}}>
+          .{report.fmt.toUpperCase()}
+        </Badge>
+      </td>
+      <td className="px-4 py-3.5"><Text variant="caption">{report.size}</Text></td>
+      <td className="px-4 py-3.5">
+        <div>
+          <Text variant="caption" className="block font-medium text-slate-600">{report.created}</Text>
+          <Text variant="caption" className="block">{report.createdBy}</Text>
+        </div>
+      </td>
+      <td className="px-5 py-3.5">
+        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+          <Button variant="icon" size="icon-xs" title="Preview" onClick={()=>onPreview(report)}>
+            <Icon name="Eye" size={13}/>
+          </Button>
+          <Button variant="icon" size="icon-xs" title="Download">
+            <Icon name="Download" size={13}/>
+          </Button>
+          <Button variant="icon" size="icon-xs" title="Share">
+            <Icon name="Share2" size={13}/>
+          </Button>
+          <Button variant="icon" size="icon-xs" title="Duplicate">
+            <Icon name="Copy" size={13}/>
+          </Button>
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+// ── Organism: ReportsPage ────────────────────────────────────────
+function ReportsPage(){
+  const{dateRange}=useDateRange();
+  const[rptType,setRptType]=useState('pl');
+  const[rptFmt,setRptFmt]=useState('pdf');
+  const[customPeriod,setCustomPeriod]=useState('');
+  const[showPreview,setShowPreview]=useState(false);
+  const[generating,setGenerating]=useState(false);
+  const[previewReport,setPreviewReport]=useState(null);
+  const[filterType,setFilterType]=useState('all');
+  const vis=useMounted(80);
+
+  const activeMeta=TYPE_META[rptType]||RPT_TYPES[0];
+  const activePeriod=customPeriod||dateRange;
+
+  const handleGenerate=()=>{
+    setGenerating(true);
+    setShowPreview(false);
+    setTimeout(()=>{setGenerating(false);setShowPreview(true);},900);
+  };
+
+  const handlePreviewArchive=(report)=>{
+    setRptType(report.type);
+    setRptFmt(report.fmt);
+    setShowPreview(true);
+    setPreviewReport(report);
+    window.scrollTo({top:0,behavior:'smooth'});
+  };
+
+  const filtered=filterType==='all'?RPT_ARCHIVE:RPT_ARCHIVE.filter(r=>r.type===filterType);
+
+  return(
+    <div className="p-6 space-y-5 fade-up" style={{opacity:vis?1:0,transform:vis?'none':'translateY(14px)'}}>
+
+      {/* Page header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <Text variant="heading" className="text-lg font-semibold text-slate-800 block">Reports</Text>
+          <Badge color="slate">{RPT_ARCHIVE.length} archived</Badge>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" size="sm"><Icon name="FolderOpen" size={13} className="mr-1.5"/>Browse Archive</Button>
+          <Button variant="primary" size="sm" onClick={handleGenerate} disabled={generating}>
+            {generating
+              ? <><Icon name="Loader" size={13} className="mr-1.5 animate-spin"/>Generating…</>
+              : <><Icon name="FilePlus" size={13} className="mr-1.5"/>New Report</>}
+          </Button>
+        </div>
+      </div>
+
+      {/* Main two-column layout */}
+      <div className="grid grid-cols-5 gap-5">
+
+        {/* ── Left: Generator form ── */}
+        <div className="col-span-2 space-y-4">
+
+          {/* Report Type selector */}
+          <div className="bg-white border border-border rounded-xl p-4">
+            <div className="flex items-center justify-between mb-3">
+              <Text variant="heading">Report Type</Text>
+              <Badge color="carbon">{activeMeta.label}</Badge>
+            </div>
+            <div className="space-y-2">
+              {RPT_TYPES.map(t=>(
+                <ReportTypeCard key={t.id} type={t} selected={rptType===t.id} onSelect={setRptType}/>
+              ))}
+            </div>
+          </div>
+
+          {/* Period & Format */}
+          <div className="bg-white border border-border rounded-xl p-4 space-y-4">
+            <Text variant="heading" className="block">Period & Format</Text>
+
+            <div>
+              <Text variant="caption" className="block mb-2 font-semibold uppercase tracking-wide">Date Range</Text>
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {['Last 30 days','Last 90 days','This Year','Custom…'].map(r=>(
+                    <button key={r} onClick={()=>setCustomPeriod(r==='Custom…'?'Custom':r)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all btn
+                        ${activePeriod===r||((r==='Custom…')&&customPeriod==='Custom')
+                          ?'bg-carbon text-white border-carbon'
+                          :'bg-slate-50 text-slate-600 border-border hover:bg-slate-100'}`}>
+                      {r}
+                    </button>
+                  ))}
+                </div>
+                {customPeriod==='Custom'&&(
+                  <div className="flex gap-2 mt-1">
+                    <input type="date" className="flex-1 px-3 py-1.5 text-xs border border-border rounded-lg outline-none focus:border-carbon"/>
+                    <span className="self-center text-slate-400 text-xs">→</span>
+                    <input type="date" className="flex-1 px-3 py-1.5 text-xs border border-border rounded-lg outline-none focus:border-carbon"/>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <Text variant="caption" className="block mb-2 font-semibold uppercase tracking-wide">Output Format</Text>
+              <div className="flex gap-2">
+                {RPT_FORMATS.map(f=>(
+                  <FormatCard key={f.id} fmt={f} selected={rptFmt===f.id} onSelect={setRptFmt}/>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <Text variant="caption" className="block mb-2 font-semibold uppercase tracking-wide">Options</Text>
+              <div className="space-y-2">
+                {[
+                  {label:'Include comparative period',  on:true},
+                  {label:'Add Ledgerly letterhead',       on:true},
+                  {label:'Attach transaction detail',    on:false},
+                  {label:'Send copy to billing email',   on:false},
+                ].map((opt,i)=>{
+                  const[on,setOn]=useState(opt.on);
+                  return(
+                    <div key={i} className="flex items-center justify-between py-1">
+                      <Text variant="caption" className="text-slate-600">{opt.label}</Text>
+                      <Toggle on={on} onChange={setOn}/>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <Button variant="primary" size="md" className="w-full justify-center" onClick={handleGenerate} disabled={generating}>
+              {generating
+                ? <><Icon name="Loader" size={14} className="mr-2 animate-spin"/>Generating…</>
+                : <><Icon name="Sparkles" size={14} className="mr-2"/>Generate &amp; Preview</>}
+            </Button>
+          </div>
+        </div>
+
+        {/* ── Right: Preview panel ── */}
+        <div className="col-span-3">
+          {!showPreview&&!generating&&(
+            <div className="bg-white border border-border border-dashed rounded-xl flex flex-col items-center justify-center text-center p-12 h-full min-h-[420px]">
+              <div className="w-16 h-16 rounded-2xl bg-slate-50 border border-border flex items-center justify-center mb-4">
+                <Icon name="FileBarChart" size={28} className="text-slate-300"/>
+              </div>
+              <Text variant="heading" className="block text-slate-500 mb-1">No preview yet</Text>
+              <Text variant="caption" className="block max-w-xs">Choose a report type and period, then click <strong className="text-slate-600">Generate &amp; Preview</strong> to see a live preview before downloading.</Text>
+            </div>
+          )}
+          {generating&&(
+            <div className="bg-white border border-border rounded-xl flex flex-col items-center justify-center p-12 h-full min-h-[420px]">
+              <div className="w-16 h-16 rounded-2xl bg-carbon-light flex items-center justify-center mb-4 animate-pulse">
+                <Icon name="FileBarChart" size={28} className="text-carbon"/>
+              </div>
+              <Text variant="heading" className="block text-slate-600 mb-1">Building report…</Text>
+              <Text variant="caption">Fetching data for {activeMeta.label}</Text>
+            </div>
+          )}
+          {showPreview&&!generating&&(
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Icon name="Eye" size={14} className="text-slate-400"/>
+                  <Text variant="heading">Preview — {activeMeta.label}</Text>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="secondary" size="sm" onClick={()=>setShowPreview(false)}>
+                    <Icon name="X" size={12} className="mr-1"/>Close
+                  </Button>
+                  <Button variant="primary" size="sm">
+                    <Icon name="Download" size={12} className="mr-1.5"/>Download .{rptFmt.toUpperCase()}
+                  </Button>
+                  <Button variant="secondary" size="sm">
+                    <Icon name="Share2" size={12} className="mr-1.5"/>Share
+                  </Button>
+                </div>
+              </div>
+              <ReportSheetPreview typeId={rptType} period={activePeriod} format={rptFmt}/>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Archive table */}
+      <div className="bg-white border border-border rounded-xl overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+          <div className="flex items-center gap-3">
+            <Text variant="heading">Report Archive</Text>
+            <div className="flex items-center gap-1 bg-slate-50 border border-border rounded-lg p-1">
+              <Button variant="chip" size="sm" active={filterType==='all'} onClick={()=>setFilterType('all')}>All</Button>
+              {RPT_TYPES.slice(0,4).map(t=>(
+                <Button key={t.id} variant="chip" size="sm" active={filterType===t.id} onClick={()=>setFilterType(t.id)}>{t.label}</Button>
+              ))}
+            </div>
+          </div>
+          <Button variant="ghost" size="xs"><Icon name="Download" size={12} className="mr-1"/>Export list</Button>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50/70 border-b border-border">
+              <tr>
+                <th className="text-left px-5 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wide">Report</th>
+                <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wide">Type</th>
+                <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wide">Format</th>
+                <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wide">Size</th>
+                <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wide">Created</th>
+                <th className="text-left px-5 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wide">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map(r=><ArchiveRow key={r.id} report={r} onPreview={handlePreviewArchive}/>)}
+            </tbody>
+          </table>
+        </div>
+        {filtered.length===0&&(
+          <div className="text-center py-10">
+            <Text variant="caption">No reports found for this filter.</Text>
+          </div>
+        )}
+      </div>
+
+    </div>
+  );
+}
+
+// ════════════════════════════════════════════════════════════════
+//  ░░ APP — composes organisms into the full dashboard template
+// ════════════════════════════════════════════════════════════════
+function App(){
+  const[collapsed,setCollapsed]=useState(false);
+  const[activeNav,setActiveNav]=useState('dashboard');
+  const[mode,setMode]=useState('Actuals');
+  const[rightPanel,setRightPanel]=useState('allocation');
+  const[settingsOpen,setSettingsOpen]=useState(false);
+  const[settingsTab,setSettingsTab]=useState('workspace');
+  const[tweaksOpen,setTweaksOpen]=useState(false);
+  const[accentColor,setAccentColor]=useState('#0f62fe');
+  // dateRange lives in context — consumed here without prop drilling
+  const{dateRange}=useDateRange();
+  const modeKey=mode==='Actuals'?'actuals':'budgeted';
+  const data=(PERIOD_DATA[dateRange]||PERIOD_DATA['Last 30 days'])[modeKey]||ACTUALS;
+  const openSettings=(tab='workspace')=>{setSettingsTab(tab);setSettingsOpen(true);};
+
+  useEffect(()=>{
+    window.addEventListener('message',e=>{
+      if(e.data?.type==='__activate_edit_mode')setTweaksOpen(true);
+      if(e.data?.type==='__deactivate_edit_mode')setTweaksOpen(false);
+    });
+    window.parent?.postMessage({type:'__edit_mode_available'},'*');
+  },[]);
+
+  return(
+    <div className="flex h-screen overflow-hidden" style={{background:'#f4f4f4'}}>
+      <Sidebar collapsed={collapsed} setCollapsed={setCollapsed} active={activeNav} setActive={setActiveNav} onSettings={openSettings}/>
+      <div className="flex-1 flex flex-col overflow-hidden">
+        <Header mode={mode} setMode={setMode} onSettings={openSettings}/>
+        <main className="flex-1 overflow-y-auto">
+          {activeNav==='accounts'     ? <AccountsPage/> :
+           activeNav==='cashflow'     ? <CashFlowPage/> :
+           activeNav==='investments'  ? <InvestmentsPage/> :
+           activeNav==='settings'     ? <SettingsPage/> :
+           activeNav==='reports'      ? <ReportsPage/> : (
+          <div className="p-6 space-y-5">
+
+          {mode==='Budgeted'&&(
+            <div className="flex items-center gap-2.5 bg-amber-50 border border-amber-200 rounded-lg px-4 py-2.5 text-sm text-amber-700 font-medium">
+              <Icon name="BarChart3" size={14} className="text-amber-500"/>
+              Showing <strong className="mx-1">Budgeted</strong> projections — toggle to Actuals for real data
+              <Button variant="ghost" size="xs" className="ml-auto text-amber-600 hover:text-amber-800 underline" onClick={()=>setMode('Actuals')}>Switch to Actuals</Button>
+            </div>
+          )}
+
+          {/* KPI Row */}
+          <div className="grid grid-cols-4 gap-4">
+            {data.kpis.map((kpi,i)=><MetricCard key={i} kpi={kpi} i={i} mode={mode}/>)}
+          </div>
+
+          {/* Cash Flow Chart */}
+          <MainChart data={data.cashflow} mode={mode}/>
+
+          {/* Bottom Split */}
+          <div className="grid grid-cols-5 gap-4">
+            <div className="col-span-3"><TransactionTable transactions={data.transactions}/></div>
+            <div className="col-span-2 flex flex-col gap-4">
+              <div className="flex gap-1 bg-white border border-border rounded-lg p-1 self-start">
+                <Button variant="chip" size="sm" active={rightPanel==='allocation'} onClick={()=>setRightPanel('allocation')}>Allocation</Button>
+                <Button variant="chip" size="sm" active={rightPanel==='budget'}     onClick={()=>setRightPanel('budget')}>Budget</Button>
+              </div>
+              {rightPanel==='allocation'?<AssetAllocation allocation={data.allocation}/>:<BudgetPanel budget={data.budget}/>}
+            </div>
+          </div>
+          </div>
+          )}
+        </main>
+      </div>
+
+      {settingsOpen&&<SettingsModal initialTab={settingsTab} onClose={()=>setSettingsOpen(false)}/>}
+
+      {/* Tweaks Panel */}
+      {tweaksOpen&&(
+        <div className="fixed bottom-4 right-4 z-50 bg-white border border-border rounded-xl shadow-xl p-4 w-64 space-y-4">
+          <div className="flex items-center justify-between">
+            <Text variant="heading">Tweaks</Text>
+            <Button variant="icon" size="icon-xs" onClick={()=>setTweaksOpen(false)}><Icon name="X" size={14}/></Button>
+          </div>
+          <div>
+            <Text variant="caption" className="block font-medium mb-1.5">Accent Color</Text>
+            <div className="flex gap-2">
+              {['#0f62fe','#0EA5E9','#198038','#f1c21b','#da1e28'].map(c=>(
+                <button key={c} onClick={()=>setAccentColor(c)}
+                  className={`w-6 h-6 rounded-full transition-transform btn ${accentColor===c?'scale-125 ring-2 ring-offset-1':''}`}
+                  style={{background:c}}/>
+              ))}
+            </div>
+          </div>
+          <div>
+            <Text variant="caption" className="block font-medium mb-1.5">Data Mode</Text>
+            <ModeToggle mode={mode} onChange={setMode}/>
+          </div>
+          <div>
+            <Text variant="caption" className="block font-medium mb-1.5">Right Panel</Text>
+            <div className="flex gap-2">
+              {['allocation','budget'].map(p=>(
+                <Button key={p} variant="chip" size="sm" active={rightPanel===p} onClick={()=>setRightPanel(p)} className="flex-1 capitalize">{p}</Button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <DateRangeProvider><App/></DateRangeProvider>
+);
+</script>
+</body>
+</html>
