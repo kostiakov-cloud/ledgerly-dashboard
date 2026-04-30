@@ -137,8 +137,6 @@ const ACTUALS = {
     {id:4,merchant:'Stripe Inc.',   category:'Revenue',       catColor:'green', date:'Apr 18, 2026',amount:142800, logo:'St'},
     {id:5,merchant:'Google Ads',    category:'Marketing',     catColor:'orange',date:'Apr 17, 2026',amount:-22100, logo:'G'},
     {id:6,merchant:'Investor Trans',category:'Funding',       catColor:'green', date:'Apr 16, 2026',amount:500000, logo:'I'},
-    {id:7,merchant:'Notion',        category:'SaaS',          catColor:'teal',  date:'Apr 16, 2026',amount:-960,   logo:'N'},
-    {id:8,merchant:'Office Lease',  category:'Facilities',    catColor:'slate', date:'Apr 15, 2026',amount:-28000, logo:'O'},
   ],
   allocation:[
     {label:'Public Equities',value:42,amount:1195864,color:'#0f62fe'},
@@ -302,6 +300,7 @@ const ACCOUNT_SUMMARY={
 
 function useMounted(delay=0){const[v,s]=useState(false);useEffect(()=>{const t=setTimeout(()=>s(true),delay);return()=>clearTimeout(t);},[]);return v;}
 function useOutsideClick(ref,cb){useEffect(()=>{const h=(e)=>{if(ref.current&&!ref.current.contains(e.target))cb();};setTimeout(()=>document.addEventListener('mousedown',h),0);return()=>document.removeEventListener('mousedown',h);},[]);}
+function useInView(ref,threshold=0.15){const[v,s]=useState(false);useEffect(()=>{const obs=new IntersectionObserver(([e])=>{if(e.isIntersecting)s(true);},{threshold});if(ref.current)obs.observe(ref.current);return()=>obs.disconnect();},[]);return v;}
 // Animates a numeric value from its previous state to `target` on every change.
 function useCountUp(target,duration=480){
   const[display,setDisplay]=useState(target);
@@ -455,11 +454,11 @@ function Toggle({on,onChange}){
 }
 
 // ── Atom: ProgressBar ───────────────────────────────────────────
-function ProgressBar({value,max,color='#0f62fe'}){
+function ProgressBar({value,max,color='#0f62fe',animate=true}){
   const pct=Math.min((value/max)*100,100);
   return(
     <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-      <div className="progress-bar h-full rounded-full" style={{width:`${pct}%`,background:color}}/>
+      <div className="progress-bar h-full rounded-full" style={{width:animate?`${pct}%`:'0%',background:color}}/>
     </div>
   );
 }
@@ -570,7 +569,7 @@ function AllocationRow({item}){
 }
 
 // ── Molecule: BudgetRow ──────────────────────────────────────────
-function BudgetRow({item}){
+function BudgetRow({item,animate}){
   const over=item.spent>item.budget;
   const atLimit=item.spent===item.budget;
   const color=over?'#da1e28':atLimit?'#f1c21b':'#0f62fe';
@@ -586,7 +585,7 @@ function BudgetRow({item}){
           {atLimit&&<Badge color="amber" style={{fontSize:'10px'}}>At limit</Badge>}
         </div>
       </div>
-      <ProgressBar value={item.spent} max={item.budget} color={color}/>
+      <ProgressBar value={item.spent} max={item.budget} color={color} animate={animate}/>
     </div>
   );
 }
@@ -677,40 +676,37 @@ const NAV=[
 function Sidebar({collapsed,setCollapsed,active,setActive,onSettings}){
   return(
     <aside className={`flex flex-col h-screen bg-white border-r border-border sticky top-0 transition-all duration-300 ${collapsed?'w-16':'w-56'} shrink-0`}>
-      <div className={`flex items-center h-16 border-b border-border px-4 ${collapsed?'justify-center':'gap-3'}`}>
-        <img src="uploads/logo.svg" className="w-7 h-7 rounded-lg object-contain shrink-0" alt="Ledgerly"/>
-        {!collapsed&&<Text variant="body" className="font-semibold text-slate-800 tracking-tight text-xl">Ledgerly</Text>}
+      <div className={`flex items-center h-16 border-b border-border px-3 gap-2 ${collapsed?'justify-center':''}`}>
+        {!collapsed&&<img src="uploads/logo.svg" className="w-7 h-7 rounded-lg object-contain shrink-0" alt="Ledgerly"/>}
+        {!collapsed&&<Text variant="body" className="font-semibold text-slate-800 tracking-tight text-xl flex-1">Ledgerly</Text>}
+        <button onClick={()=>setCollapsed(!collapsed)}
+          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors shrink-0">
+          <Icon name="Menu" size={16}/>
+        </button>
       </div>
       <nav className="flex-1 py-4 flex flex-col gap-0.5 px-2">
         {NAV.map(item=><NavItem key={item.id} item={item} active={active===item.id} collapsed={collapsed} onClick={()=>setActive(item.id)}/>)}
       </nav>
-      <div className="border-t border-border p-3">
-        <NavItem item={{id:'settings',label:'Settings',icon:'Settings'}} active={false} collapsed={collapsed} onClick={()=>onSettings('workspace')}/>
-        <button onClick={()=>setCollapsed(!collapsed)}
-          className={`sidebar-item flex items-center gap-3 rounded-lg px-3 py-2 text-sm w-full text-left text-slate-400 hover:text-slate-600 mt-1 ${collapsed?'justify-center':''}`}>
-          <Icon name={collapsed?'ChevronRight':'ChevronLeft'} size={14}/>
-          {!collapsed&&<Text variant="caption">Collapse</Text>}
-        </button>
-      </div>
     </aside>
   );
 }
 
 // ── Organism: ProfileDropdown ────────────────────────────────────
-function ProfileDropdown({onClose,onSettings}){
+function ProfileDropdown({onClose,onSettings,onNavigate}){
   const ref=useRef(null);
   useOutsideClick(ref,onClose);
+  const nav=(section)=>{onClose();onNavigate(section);};
   const sections=[
     {title:'Personal Account',items:[
-      {icon:'User',       label:'Profile',      sub:'James Chen · CFO'},
-      {icon:'Shield',     label:'Security',     sub:'2FA enabled'},
-      {icon:'Key',        label:'API Keys',     sub:'3 active keys'},
-      {icon:'CreditCard', label:'Billing',      sub:'Pro · $299/mo', onClick:()=>{onClose();onSettings('billing');}},
+      {icon:'User',       label:'Profile',      sub:'James Chen · CFO',    onClick:()=>nav('profile')},
+      {icon:'Shield',     label:'Security',     sub:'2FA enabled',          onClick:()=>nav('security')},
+      {icon:'Key',        label:'API Keys',     sub:'3 active keys',        onClick:()=>nav('api')},
+      {icon:'CreditCard', label:'Billing',      sub:'Pro · $299/mo',        onClick:()=>nav('billing')},
     ]},
     {title:'Workspace',items:[
-      {icon:'Building2',  label:'Organization', sub:'Ledgerly Inc.'},
-      {icon:'Users',      label:'Team Members', sub:'12 members'},
-      {icon:'Bell',       label:'Notifications',sub:'Customize alerts',onClick:()=>{onClose();onSettings('notifications');}},
+      {icon:'Building2',  label:'Organization', sub:'Ledgerly Inc.',        onClick:()=>nav('workspace')},
+      {icon:'Users',      label:'Team Members', sub:'12 members',           onClick:()=>nav('workspace')},
+      {icon:'Bell',       label:'Notifications',sub:'Customize alerts',     onClick:()=>nav('notifications')},
     ]},
   ];
   return(
@@ -750,7 +746,7 @@ function ProfileDropdown({onClose,onSettings}){
 }
 
 // ── Organism: NotificationPanel ──────────────────────────────────
-function NotificationPanel({onClose}){
+function NotificationPanel({onClose,onViewAll}){
   const ref=useRef(null);
   useOutsideClick(ref,onClose);
   const[notifs,setNotifs]=useState(NOTIFS_INIT);
@@ -778,7 +774,7 @@ function NotificationPanel({onClose}){
         }
       </div>
       <div className="border-t border-border px-4 py-2.5 flex justify-center">
-        <Button variant="link" size="xs" onClick={onClose}>
+        <Button variant="link" size="xs" onClick={()=>{onClose();onViewAll&&onViewAll();}}>
           View all activity <Icon name="ArrowRight" size={11} className="ml-1"/>
         </Button>
       </div>
@@ -880,7 +876,7 @@ function SettingsModal({initialTab='workspace',onClose}){
 
 // ── Organism: Header ─────────────────────────────────────────────
 // Reads dateRange directly from context — no props needed.
-function Header({mode,setMode,onSettings}){
+function Header({mode,setMode,onSettings,onNavigate,onViewAll}){
   const{dateRange,setDateRange}=useDateRange();
   const[profileOpen,setProfileOpen]=useState(false);
   const[notifOpen,setNotifOpen]=useState(false);
@@ -899,7 +895,7 @@ function Header({mode,setMode,onSettings}){
             <span className="notif-dot absolute inset-0 rounded-full bg-carbon"/>
           </span>}
         </Button>
-        {notifOpen&&<NotificationPanel onClose={()=>setNotifOpen(false)}/>}
+        {notifOpen&&<NotificationPanel onClose={()=>setNotifOpen(false)} onViewAll={()=>{setNotifOpen(false);onViewAll&&onViewAll();}}/>}
       </div>
       {/* Profile */}
       <div className="relative">
@@ -912,7 +908,7 @@ function Header({mode,setMode,onSettings}){
           </div>
           <Icon name={profileOpen?'ChevronUp':'ChevronDown'} size={12} className="text-slate-400"/>
         </button>
-        {profileOpen&&<ProfileDropdown onClose={()=>setProfileOpen(false)} onSettings={(t)=>{setProfileOpen(false);onSettings(t);}}/>}
+        {profileOpen&&<ProfileDropdown onClose={()=>setProfileOpen(false)} onSettings={(t)=>{setProfileOpen(false);onSettings(t);}} onNavigate={(s)=>{setProfileOpen(false);onNavigate&&onNavigate(s);}}/>}
       </div>
     </header>
   );
@@ -973,7 +969,7 @@ function TransactionTable({transactions}){
   const cats=['All','Revenue','Payroll','SaaS','Infrastructure','Marketing'];
   const filtered=filter==='All'?transactions:transactions.filter(t=>t.category===filter);
   return(
-    <div className="fade-up bg-white border border-border rounded-xl p-5" style={{opacity:vis?1:0,transform:vis?'none':'translateY(14px)'}}>
+    <div className="fade-up bg-white border border-border rounded-xl p-5 h-full" style={{opacity:vis?1:0,transform:vis?'none':'translateY(14px)'}}>
       <div className="flex items-center justify-between mb-4">
         <Text variant="heading">Recent Transactions</Text>
         <Button variant="link" size="xs">View all <Icon name="ArrowRight" size={12} className="ml-1"/></Button>
@@ -1012,7 +1008,7 @@ function TransactionTable({transactions}){
 }
 
 // ── Organism: AssetAllocation ────────────────────────────────────
-function AssetAllocation({allocation}){
+function AssetAllocation({allocation,fill=true}){
   const vis=useMounted(440);
   const canvasRef=useRef(null);
   const chartRef=useRef(null);
@@ -1028,12 +1024,12 @@ function AssetAllocation({allocation}){
     return()=>{if(chartRef.current)chartRef.current.destroy();};
   },[allocation]);
   return(
-    <div className="fade-up bg-white border border-border rounded-xl p-5 h-full" style={{opacity:vis?1:0,transform:vis?'none':'translateY(14px)'}}>
-      <div className="flex items-center justify-between mb-5">
+    <div className={`fade-up bg-white border border-border rounded-xl p-4${fill?' h-full':''}`} style={{opacity:vis?1:0,transform:vis?'none':'translateY(14px)'}}>
+      <div className="flex items-center justify-between mb-3">
         <div><Text variant="heading" className="block">Asset Allocation</Text><Text variant="sub-heading" className="block">Portfolio distribution</Text></div>
         <Badge color="slate">$2.85M</Badge>
       </div>
-      <div className="flex justify-center mb-5" style={{height:'160px'}}><canvas ref={canvasRef}/></div>
+      <div className="flex justify-center mb-3" style={{height:'240px'}}><canvas ref={canvasRef}/></div>
       <div className="space-y-2">{allocation.map((a,i)=><AllocationRow key={i} item={a}/>)}</div>
     </div>
   );
@@ -1041,14 +1037,16 @@ function AssetAllocation({allocation}){
 
 // ── Organism: BudgetPanel ────────────────────────────────────────
 function BudgetPanel({budget}){
-  const vis=useMounted(500);
+  const ref=useRef(null);
+  const inView=useInView(ref);
   return(
-    <div className="fade-up bg-white border border-border rounded-xl p-5" style={{opacity:vis?1:0,transform:vis?'none':'translateY(14px)'}}>
+    <div ref={ref} className="bg-white border border-border rounded-xl p-5"
+      style={{opacity:inView?1:0,transform:inView?'none':'translateY(20px)',transition:'opacity 0.6s ease,transform 0.6s ease'}}>
       <div className="mb-5">
         <Text variant="heading" className="block">Budget vs. Actual</Text>
         <Text variant="sub-heading" className="block">April 2026 spend</Text>
       </div>
-      <div className="space-y-4">{budget.map((item,i)=><BudgetRow key={i} item={item}/>)}</div>
+      <div className="space-y-4">{budget.map((item,i)=><BudgetRow key={i} item={item} animate={inView}/>)}</div>
     </div>
   );
 }
@@ -2032,10 +2030,51 @@ function HoldingsTable({selectedClass}){
   );
 }
 
+// ── Molecule: TopMovers ───────────────────────────────────────────
+function TopMovers({className=''}){
+  const gainers=[...INV_HOLDINGS].sort((a,b)=>b.pnlPct-a.pnlPct).slice(0,6);
+  const losers=[...INV_HOLDINGS].sort((a,b)=>a.pnlPct-b.pnlPct).slice(0,6);
+  const Row=({h})=>(
+    <div className="flex items-center justify-between py-1.5 border-b border-border/40 last:border-0">
+      <div className="flex items-center gap-2">
+        <div className="w-7 h-7 rounded-md bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-600 shrink-0">{h.name.slice(0,2)}</div>
+        <div>
+          <div className="text-xs font-semibold text-slate-700 leading-tight">{h.name}</div>
+          <div className="text-[10px] text-slate-400 leading-tight truncate max-w-[90px]">{h.assetClass}</div>
+        </div>
+      </div>
+      <div className="text-right">
+        <div className={`text-xs font-semibold tabular-nums ${h.pnl>0?'text-emerald-600':'text-red-500'}`}>{h.pnl>0?'+':''}{h.pnlPct.toFixed(1)}%</div>
+        <div className="text-[10px] text-slate-400 tabular-nums">{h.pnl>0?'+':'-'}{fmt(Math.abs(h.pnl))}</div>
+      </div>
+    </div>
+  );
+  return(
+    <div className={`bg-white border border-border rounded-xl p-4${className?' '+className:''}`}>
+      <Text variant="heading" className="block mb-3">Top Movers</Text>
+      <div className="grid grid-cols-2 gap-x-4">
+        <div>
+          <div className="flex items-center gap-1.5 mb-2">
+            <Icon name="TrendingUp" size={11} className="text-emerald-500"/>
+            <span className="text-[10px] font-semibold text-emerald-600 uppercase tracking-wide">Gainers</span>
+          </div>
+          {gainers.map(h=><Row key={h.id} h={h}/>)}
+        </div>
+        <div>
+          <div className="flex items-center gap-1.5 mb-2">
+            <Icon name="TrendingDown" size={11} className="text-red-400"/>
+            <span className="text-[10px] font-semibold text-red-500 uppercase tracking-wide">Losers</span>
+          </div>
+          {losers.map(h=><Row key={h.id} h={h}/>)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Organism: InvestmentsPage ────────────────────────────────────
 function InvestmentsPage(){
   const{dateRange}=useDateRange();
-  const[selectedClass,setSelectedClass]=useState(null);
   const vis=useMounted(80);
   const periodMeta=INV_PERIOD_DATA[dateRange]||INV_PERIOD_DATA['Last 30 days'];
   const allocation=INV_ALLOCATION_BY_PERIOD[dateRange]||INV_ALLOCATION_BY_PERIOD['Last 30 days'];
@@ -2105,13 +2144,14 @@ function InvestmentsPage(){
         })}
       </div>
 
-      {/* Donut + Holdings */}
-      <div className="grid grid-cols-5 gap-4" style={{minHeight:'380px'}}>
-        <div className="col-span-2">
-          <InvAllocationDonut allocation={allocation} selectedClass={selectedClass} onSelect={setSelectedClass}/>
+      {/* Allocation + TopMovers + Holdings */}
+      <div className="grid grid-cols-5 gap-4">
+        <div className="col-span-2 flex flex-col gap-4">
+          <AssetAllocation allocation={allocation} fill={false}/>
+          <TopMovers className="flex-1"/>
         </div>
         <div className="col-span-3">
-          <HoldingsTable selectedClass={selectedClass}/>
+          <HoldingsTable/>
         </div>
       </div>
 
@@ -2192,9 +2232,9 @@ function IntegrationCard({icon,name,desc,connected,iconBg,iconColor}){
 }
 
 // ── Molecule: ApiKeyRow ───────────────────────────────────────────
-function ApiKeyRow({name,key,created,lastUsed}){
+function ApiKeyRow({name,apiKey,created,lastUsed}){
   const[show,setShow]=useState(false);
-  const masked=key.slice(0,8)+'•'.repeat(20)+key.slice(-4);
+  const masked=apiKey.slice(0,8)+'•'.repeat(20)+apiKey.slice(-4);
   return(
     <div className="flex items-center justify-between p-3 border border-border rounded-xl hover:bg-slate-50 transition-colors">
       <div className="flex-1 min-w-0">
@@ -2202,7 +2242,7 @@ function ApiKeyRow({name,key,created,lastUsed}){
           <Text variant="body" className="font-medium">{name}</Text>
           <Badge color="slate" style={{fontSize:'10px'}}>Live</Badge>
         </div>
-        <Text variant="caption" className="block mt-0.5 font-mono">{show?key:masked}</Text>
+        <Text variant="caption" className="block mt-0.5 font-mono">{show?apiKey:masked}</Text>
         <Text variant="caption" className="block">Created {created} · Last used {lastUsed}</Text>
       </div>
       <div className="flex items-center gap-1.5 ml-3">
@@ -2254,8 +2294,9 @@ const SETTINGS_SECTIONS=[
   {id:'security',      label:'Security',       icon:'Shield'},
 ];
 
-function SettingsPage(){
-  const[section,setSection]=useState('profile');
+function SettingsPage({initialSection='profile'}){
+  const[section,setSection]=useState(initialSection);
+  useEffect(()=>{setSection(initialSection);},[initialSection]);
   const vis=useMounted(80);
   const active=SETTINGS_SECTIONS.find(s=>s.id===section)||SETTINGS_SECTIONS[0];
   return(
@@ -2274,7 +2315,7 @@ function SettingsPage(){
           <nav className="space-y-0.5">
             {SETTINGS_SECTIONS.map(s=>(
               <button key={s.id} onClick={()=>setSection(s.id)}
-                className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition-all btn text-left
+                className={`w-full flex items-center justify-start gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition-all btn text-left
                   ${section===s.id?'bg-carbon-light text-carbon':'text-slate-600 hover:bg-slate-100 hover:text-slate-800'}`}>
                 <Icon name={s.icon} size={15}
                   className={section===s.id?'text-carbon':'text-slate-400'}/>
@@ -2432,9 +2473,9 @@ function SettingsPage(){
           {/* ── API & Keys ────────────────────────────────────────── */}
           {section==='api'&&<div className="tab-anim space-y-0">
             <SettingsSection title="API Keys" desc="Programmatic access to your Ledgerly data.">
-              <ApiKeyRow name="Production Key"   key="sk_live_••••••••••••••••••••••••••••••••" created="Jan 12, 2026" lastUsed="2m ago"/>
-              <ApiKeyRow name="Staging Key"      key="sk_test_••••••••••••••••••••••••••••••••" created="Mar 3, 2026"  lastUsed="4h ago"/>
-              <ApiKeyRow name="Read-only Export" key="sk_ro_••••••••••••••••••••••••••••••••••" created="Apr 1, 2026"  lastUsed="Yesterday"/>
+              <ApiKeyRow key="prod" name="Production Key"   apiKey="sk_live_••••••••••••••••••••••••••••••••" created="Jan 12, 2026" lastUsed="2m ago"/>
+              <ApiKeyRow key="stg"  name="Staging Key"      apiKey="sk_test_••••••••••••••••••••••••••••••••" created="Mar 3, 2026"  lastUsed="4h ago"/>
+              <ApiKeyRow key="ro"   name="Read-only Export" apiKey="sk_ro_••••••••••••••••••••••••••••••••••" created="Apr 1, 2026"  lastUsed="Yesterday"/>
               <div className="pt-1">
                 <Button variant="secondary" size="sm">
                   <Icon name="Plus" size={13} className="mr-1.5"/>Generate new key
@@ -2984,7 +3025,7 @@ function ReportsPage(){
       </div>
 
       {/* Main two-column layout */}
-      <div className="grid grid-cols-5 gap-5">
+      <div className="grid grid-cols-5 gap-5 items-stretch">
 
         {/* ── Left: Generator form ── */}
         <div className="col-span-2 space-y-4">
@@ -3068,18 +3109,23 @@ function ReportsPage(){
         </div>
 
         {/* ── Right: Preview panel ── */}
-        <div className="col-span-3">
+        <div className="col-span-3 flex flex-col">
           {!showPreview&&!generating&&(
-            <div className="bg-white border border-border border-dashed rounded-xl flex flex-col items-center justify-center text-center p-12 h-full min-h-[420px]">
-              <div className="w-16 h-16 rounded-2xl bg-slate-50 border border-border flex items-center justify-center mb-4">
-                <Icon name="FileBarChart" size={28} className="text-slate-300"/>
+            <div className="relative rounded-xl overflow-hidden flex-1">
+              <div className="opacity-25 pointer-events-none select-none overflow-hidden" style={{filter:'blur(2px)'}}>
+                <ReportSheetPreview typeId={rptType} period={activePeriod} format={rptFmt}/>
               </div>
-              <Text variant="heading" className="block text-slate-500 mb-1">No preview yet</Text>
-              <Text variant="caption" className="block max-w-xs">Choose a report type and period, then click <strong className="text-slate-600">Generate &amp; Preview</strong> to see a live preview before downloading.</Text>
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/65 rounded-xl">
+                <div className="w-14 h-14 rounded-2xl bg-slate-50 border border-border flex items-center justify-center mb-4">
+                  <Icon name="Sparkles" size={24} className="text-slate-400"/>
+                </div>
+                <Text variant="heading" className="block text-slate-600 mb-1">Preview your report</Text>
+                <Text variant="caption" className="block max-w-xs text-center">Click <strong className="text-slate-600">Generate &amp; Preview</strong> to see live data for the selected period.</Text>
+              </div>
             </div>
           )}
           {generating&&(
-            <div className="bg-white border border-border rounded-xl flex flex-col items-center justify-center p-12 h-full min-h-[420px]">
+            <div className="bg-white border border-border rounded-xl flex flex-col items-center justify-center p-12 flex-1">
               <div className="w-16 h-16 rounded-2xl bg-carbon-light flex items-center justify-center mb-4 animate-pulse">
                 <Icon name="FileBarChart" size={28} className="text-carbon"/>
               </div>
@@ -3155,15 +3201,114 @@ function ReportsPage(){
 }
 
 // ════════════════════════════════════════════════════════════════
+//  ░░ NOTIFICATIONS ACTIVITY PAGE
+// ════════════════════════════════════════════════════════════════
+const ALL_NOTIFS=[
+  {id:1, icon:'TrendingDown',  iconBg:'#FFF1F2',iconColor:'#da1e28', category:'alert',  title:'Burn Rate Alert',          desc:'Monthly burn exceeded budget by 8.4% — $89,200 vs $82,000 target.',         time:'2m ago',    date:'Apr 27, 2026', unread:true},
+  {id:2, icon:'ArrowDownCircle',iconBg:'#ECFDF5',iconColor:'#198038',category:'transaction',title:'Large Deposit',          desc:'$500,000 investor transfer cleared in Mercury Operating Account.',          time:'18m ago',   date:'Apr 27, 2026', unread:true},
+  {id:3, icon:'AlertTriangle', iconBg:'#FFFBEB',iconColor:'#f1c21b', category:'alert',  title:'Liquidity Warning',        desc:'Total liquidity approaching $200K threshold — currently at $214,800.',      time:'1h ago',    date:'Apr 27, 2026', unread:true},
+  {id:4, icon:'RefreshCw',     iconBg:'#edf5ff',iconColor:'#0f62fe', category:'system', title:'System Update',            desc:'Dashboard refreshed with latest transactions from all connected accounts.',  time:'3h ago',    date:'Apr 27, 2026', unread:false},
+  {id:5, icon:'FileBarChart',  iconBg:'#edf5ff',iconColor:'#0f62fe', category:'report', title:'Monthly Report Ready',     desc:'April 2026 CFO report is ready to download in PDF and XLSX formats.',       time:'Yesterday', date:'Apr 26, 2026', unread:false},
+  {id:6, icon:'TrendingUp',    iconBg:'#ECFDF5',iconColor:'#198038', category:'alert',  title:'Portfolio +4.2%',          desc:'Investment portfolio gained $49,400 today — AAPL and MSFT leading gains.',  time:'Yesterday', date:'Apr 26, 2026', unread:false},
+  {id:7, icon:'UserPlus',      iconBg:'#edf5ff',iconColor:'#0f62fe', category:'team',   title:'New Team Member',          desc:'James Liu accepted invite as Viewer — pending role confirmation.',            time:'Apr 25',    date:'Apr 25, 2026', unread:false},
+  {id:8, icon:'CreditCard',    iconBg:'#F5F3FF',iconColor:'#8B5CF6', category:'transaction',title:'Large Transaction',    desc:'Google Ads charge of $22,100 posted — Marketing budget now at 84%.',        time:'Apr 24',    date:'Apr 24, 2026', unread:false},
+  {id:9, icon:'Shield',        iconBg:'#ECFDF5',iconColor:'#198038', category:'security',title:'Security: New Login',     desc:'Successful login from Chrome on macOS · San Francisco, CA · 73.162.x.x.',   time:'Apr 24',    date:'Apr 24, 2026', unread:false},
+  {id:10,icon:'FileCheck',     iconBg:'#FFFBEB',iconColor:'#f1c21b', category:'report', title:'Q1 2026 P&L Finalized',    desc:'Quarterly Profit & Loss statement signed and archived by Oleh Kostiakov.',   time:'Apr 23',    date:'Apr 23, 2026', unread:false},
+  {id:11,icon:'BarChart3',     iconBg:'#edf5ff',iconColor:'#0f62fe', category:'report', title:'Weekly Cash Flow Digest',  desc:'Week of Apr 21 — Inflow $142,800 · Outflow $130,660 · Net +$12,140.',       time:'Apr 21',    date:'Apr 21, 2026', unread:false},
+  {id:12,icon:'Key',           iconBg:'#e8e8e8',iconColor:'#64748B', category:'security',title:'API Key Created',         desc:'New production API key generated by Oleh Kostiakov — 3 keys now active.',    time:'Apr 18',    date:'Apr 18, 2026', unread:false},
+  {id:13,icon:'DollarSign',    iconBg:'#ECFDF5',iconColor:'#198038', category:'transaction',title:'Payroll Processed',    desc:'$89,200 payroll run completed successfully for 14 employees.',               time:'Apr 18',    date:'Apr 18, 2026', unread:false},
+  {id:14,icon:'Plug',          iconBg:'#edf5ff',iconColor:'#0f62fe', category:'system', title:'Stripe Integration Synced',desc:'Revenue account synced — $142,800 in new transactions imported.',            time:'Apr 17',    date:'Apr 17, 2026', unread:false},
+];
+
+const ACTIVITY_CATS=[
+  {id:'all',         label:'All'},
+  {id:'alert',       label:'Alerts'},
+  {id:'transaction', label:'Transactions'},
+  {id:'report',      label:'Reports'},
+  {id:'security',    label:'Security'},
+  {id:'team',        label:'Team'},
+  {id:'system',      label:'System'},
+];
+
+function NotificationsActivityPage(){
+  const vis=useMounted(80);
+  const[filter,setFilter]=useState('all');
+  const[notifs,setNotifs]=useState(ALL_NOTIFS);
+  const markAll=()=>setNotifs(ns=>ns.map(n=>({...n,unread:false})));
+  const markOne=(id)=>setNotifs(ns=>ns.map(n=>n.id===id?{...n,unread:false}:n));
+  const filtered=filter==='all'?notifs:notifs.filter(n=>n.category===filter);
+  const unread=notifs.filter(n=>n.unread).length;
+  return(
+    <div className="p-6 fade-up" style={{opacity:vis?1:0,transform:vis?'none':'translateY(14px)'}}>
+      <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center gap-3">
+          <div>
+            <Text variant="heading" className="text-lg font-semibold text-slate-800 block">Activity</Text>
+            <Text variant="caption" className="block">All notifications and system events</Text>
+          </div>
+          {unread>0&&<Badge color="carbon">{unread} unread</Badge>}
+        </div>
+        {unread>0&&<Button variant="secondary" size="sm" onClick={markAll}>
+          <Icon name="CheckCheck" size={13} className="mr-1.5"/>Mark all as read
+        </Button>}
+      </div>
+      <div className="flex gap-6">
+        {/* Filter sidebar */}
+        <aside className="w-40 shrink-0">
+          <nav className="space-y-0.5">
+            {ACTIVITY_CATS.map(cat=>(
+              <button key={cat.id} onClick={()=>setFilter(cat.id)}
+                className={`w-full flex items-center justify-start gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all btn
+                  ${filter===cat.id?'bg-carbon-light text-carbon':'text-slate-600 hover:bg-slate-100 hover:text-slate-800'}`}>
+                {cat.label}
+                {cat.id==='all'&&unread>0&&<span className="ml-auto text-[10px] font-semibold bg-carbon text-white rounded-full px-1.5 py-0.5">{unread}</span>}
+              </button>
+            ))}
+          </nav>
+        </aside>
+        {/* Notifications list */}
+        <div className="flex-1 bg-white border border-border rounded-xl overflow-hidden">
+          {filtered.length===0?(
+            <div className="flex flex-col items-center justify-center py-16 text-center">
+              <IconBox icon="CheckCircle" bg="#e8e8e8" color="#6f6f6f" size="md"/>
+              <Text variant="body" className="block mt-3 font-medium text-slate-600">All clear</Text>
+              <Text variant="caption" className="block mt-1">No notifications in this category</Text>
+            </div>
+          ):(
+            filtered.map((n,i)=>(
+              <button key={n.id} onClick={()=>markOne(n.id)}
+                className="w-full flex items-start gap-4 px-5 py-4 text-left transition-colors border-b border-border/50 last:border-0 hover:bg-slate-50/60"
+                style={{background:n.unread?'rgba(15,98,254,0.02)':'transparent'}}>
+                <IconBox icon={n.icon} bg={n.iconBg} color={n.iconColor} size="sm"/>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-3 mb-0.5">
+                    <Text variant="body" className="text-sm font-semibold leading-tight">{n.title}</Text>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Text variant="caption" className="text-xs">{n.date}</Text>
+                      {n.unread&&<div className="w-2 h-2 rounded-full bg-carbon shrink-0"/>}
+                    </div>
+                  </div>
+                  <Text variant="caption" className="block leading-relaxed">{n.desc}</Text>
+                </div>
+              </button>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ════════════════════════════════════════════════════════════════
 //  ░░ APP — composes organisms into the full dashboard template
 // ════════════════════════════════════════════════════════════════
 function App(){
   const[collapsed,setCollapsed]=useState(false);
   const[activeNav,setActiveNav]=useState('dashboard');
   const[mode,setMode]=useState('Actuals');
-  const[rightPanel,setRightPanel]=useState('allocation');
   const[settingsOpen,setSettingsOpen]=useState(false);
   const[settingsTab,setSettingsTab]=useState('workspace');
+  const[settingsSection,setSettingsSection]=useState('profile');
   const[tweaksOpen,setTweaksOpen]=useState(false);
   const[accentColor,setAccentColor]=useState('#0f62fe');
   // dateRange lives in context — consumed here without prop drilling
@@ -3171,6 +3316,8 @@ function App(){
   const modeKey=mode==='Actuals'?'actuals':'budgeted';
   const data=(PERIOD_DATA[dateRange]||PERIOD_DATA['Last 30 days'])[modeKey]||ACTUALS;
   const openSettings=(tab='workspace')=>{setSettingsTab(tab);setSettingsOpen(true);};
+  const goToSettings=(section='profile')=>{setSettingsSection(section);setActiveNav('settings');};
+  const goToActivity=()=>setActiveNav('activity');
 
   useEffect(()=>{
     window.addEventListener('message',e=>{
@@ -3184,13 +3331,14 @@ function App(){
     <div className="flex h-screen overflow-hidden" style={{background:'#f4f4f4'}}>
       <Sidebar collapsed={collapsed} setCollapsed={setCollapsed} active={activeNav} setActive={setActiveNav} onSettings={openSettings}/>
       <div className="flex-1 flex flex-col overflow-hidden">
-        <Header mode={mode} setMode={setMode} onSettings={openSettings}/>
+        <Header mode={mode} setMode={setMode} onSettings={openSettings} onNavigate={goToSettings} onViewAll={goToActivity}/>
         <main className="flex-1 overflow-y-auto">
           {activeNav==='accounts'     ? <AccountsPage/> :
            activeNav==='cashflow'     ? <CashFlowPage/> :
            activeNav==='investments'  ? <InvestmentsPage/> :
-           activeNav==='settings'     ? <SettingsPage/> :
-           activeNav==='reports'      ? <ReportsPage/> : (
+           activeNav==='settings'     ? <SettingsPage initialSection={settingsSection}/> :
+           activeNav==='reports'      ? <ReportsPage/> :
+           activeNav==='activity'     ? <NotificationsActivityPage/> : (
           <div className="p-6 space-y-5">
 
           {mode==='Budgeted'&&(
@@ -3210,16 +3358,13 @@ function App(){
           <MainChart data={data.cashflow} mode={mode}/>
 
           {/* Bottom Split */}
-          <div className="grid grid-cols-5 gap-4">
-            <div className="col-span-3"><TransactionTable transactions={data.transactions}/></div>
-            <div className="col-span-2 flex flex-col gap-4">
-              <div className="flex gap-1 bg-white border border-border rounded-lg p-1 self-start">
-                <Button variant="chip" size="sm" active={rightPanel==='allocation'} onClick={()=>setRightPanel('allocation')}>Allocation</Button>
-                <Button variant="chip" size="sm" active={rightPanel==='budget'}     onClick={()=>setRightPanel('budget')}>Budget</Button>
-              </div>
-              {rightPanel==='allocation'?<AssetAllocation allocation={data.allocation}/>:<BudgetPanel budget={data.budget}/>}
-            </div>
+          <div className="grid grid-cols-4 gap-4 items-stretch">
+            <div className="col-span-3 flex flex-col"><TransactionTable transactions={data.transactions}/></div>
+            <div className="col-span-1 flex flex-col"><AssetAllocation allocation={data.allocation}/></div>
           </div>
+
+          {/* Budget — full width */}
+          <BudgetPanel budget={data.budget}/>
           </div>
           )}
         </main>
@@ -3247,14 +3392,6 @@ function App(){
           <div>
             <Text variant="caption" className="block font-medium mb-1.5">Data Mode</Text>
             <ModeToggle mode={mode} onChange={setMode}/>
-          </div>
-          <div>
-            <Text variant="caption" className="block font-medium mb-1.5">Right Panel</Text>
-            <div className="flex gap-2">
-              {['allocation','budget'].map(p=>(
-                <Button key={p} variant="chip" size="sm" active={rightPanel===p} onClick={()=>setRightPanel(p)} className="flex-1 capitalize">{p}</Button>
-              ))}
-            </div>
           </div>
         </div>
       )}
